@@ -137,9 +137,7 @@ comfort (at-home) temperature now, even if the weekly schedule says away.
 It sits on top of the schedule, so only rooms on Schedule can be at home;
 the CC takes a room out as soon as it is switched to Manual.
 
-**For every room:** set the CC's **House mode** to **At home**. It stays on
-until you set House mode back to **Schedule** (or start a pause or vacation,
-which replace it).
+**For every room:** set the CC's **House mode** to **At home**.
 
 **For some rooms** (like picking rooms on the CC's display): set the room's
 **Mode** to **At home**. A room's Mode has three choices:
@@ -157,11 +155,13 @@ living zone change one at a time. So "the living zone and the bathroom at
 home" is two choices: At home on any living zone room, and At home on the
 bathroom.
 
-**When it ends:** with only some rooms at home, the CC ends home now by itself
-at the end of the current schedule period (when the schedule would next
-switch), and every room follows its schedule again. The room's Mode shows
-when in its `at_home_end` attribute. With every room at home (House mode) it
-does not end by itself.
+**When it ends:** like the home button on the CC, home now lasts until the
+schedule next switches (for example to away or asleep), then every room follows
+its schedule again. You can end it sooner with Schedule (a room) or House mode
+→ Schedule (every room); a pause or vacation also replaces it. The room's Mode
+has an `at_home_end` attribute with the end time when the CC reports one: it
+does for some rooms, but for every room it reports none (seen on a real CC,
+which still ended it at the next switch).
 
 **What House mode shows:** **At home** whenever any room is at home; its
 `at_home_rooms` attribute lists which. Choosing **At home** there adds every

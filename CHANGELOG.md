@@ -8,7 +8,7 @@ release PR to `main` is merged.
 
 ### New
 
-- **Home mode for just some rooms.** Each room's **Mode** now has an **At home** choice next to Schedule and Manual, so you can turn on home mode for, say, the living zone and the kitchen only, like on the controller's display. Rooms in the living zone switch together. When only some rooms are on, the controller goes back to the schedule at the end of the current schedule period. The **House mode** select still turns it on for every room.
+- **Home mode for just some rooms.** Each room's **Mode** now has an **At home** choice next to Schedule and Manual, so you can turn on home mode for, say, the living zone and the kitchen only, like on the controller's display. Rooms in the living zone switch together. Like the controller's own home button, it lasts until the schedule next switches. The **House mode** select still turns it on for every room.
 
 ## 0.4.3
 
