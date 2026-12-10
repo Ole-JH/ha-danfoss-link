@@ -68,6 +68,7 @@ it in an area.
 | `select` mode | room | **Schedule** / **Manual**, the same setting as the thermostat's Auto/Heat, for dashboards and automations |
 | `number` at-home / away temperature | room | The two temperatures the schedule switches between |
 | `select` house mode | CC | Schedule (no override) / At home / Vacation / Pause (/ Boost if your CC has it) |
+| `switch` at home | room | Turns on *home now* for just this room, like picking rooms on the CC panel. Living zone rooms go in and out together. When only some rooms are on, the CC ends it at the end of the current schedule period (the `end` attribute). |
 | `sensor` house state | CC | What the CC is doing now: at home / away / asleep from the schedule, or the active mode |
 | `number` vacation temperature | CC | Temperature used in vacation mode |
 | `sensor` pause start / end | CC | When a planned or running pause starts and ends; unknown when there is none (or no end: until resumed) |

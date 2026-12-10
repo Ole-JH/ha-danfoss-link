@@ -125,6 +125,11 @@
         }
       }
     },
+    "switch": {
+      "at_home": {
+        "name": "Hjemme"
+      }
+    },
     "sensor": {
       "alarms": {
         "name": "Ulæste alarmer"

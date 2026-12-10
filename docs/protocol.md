@@ -460,6 +460,16 @@ Home Assistant, every change put back afterwards:
   now does that when it switches rooms back to Schedule, re-selecting At home
   does it too, and the House mode select shows the covered rooms in an
   `at_home_rooms` attribute.
+- **Per-room "home now"** (issue #15, the CC panel can pick rooms): the
+  integration's per-room At home switch sends `rooms` with just the chosen
+  rooms (living zone rooms always together), ending the override first and
+  sending it again with the new list, as the House mode select does; the last
+  room off sends `Inactive`. Whether the CC also accepts a new room list
+  without the `Inactive` in between is untested. The CC cannot tell an
+  override sent for some rooms from one that lost rooms to Manual (both get an
+  `endTime`), so Home Assistant remembers whether it last sent a partial list
+  and then does not add rooms back when they return to Schedule (only while
+  it runs; after a restart it assumes every room).
 - **`currentState: "Manual"`** is reported while the living zone is on
   Manual (seen with one other room on Schedule). Rooms on Manual report
   `state: "Normal"`, `mode: "Manual"`; rooms covered by AtHome report

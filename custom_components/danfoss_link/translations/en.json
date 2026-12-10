@@ -125,6 +125,11 @@
         }
       }
     },
+    "switch": {
+      "at_home": {
+        "name": "At home"
+      }
+    },
     "sensor": {
       "alarms": {
         "name": "Unread alarms"

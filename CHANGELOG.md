@@ -4,6 +4,12 @@ Each release's GitHub release notes are taken from its section below. Add a
 `## <version>` section matching the version in `manifest.json` before the
 release PR to `main` is merged.
 
+## Unreleased
+
+### New
+
+- **Home mode for just some rooms.** Each room now has an **At home** switch, so you can turn on home mode for, say, the living zone and the kitchen only, like on the controller's display. Rooms in the living zone switch together. When only some rooms are on, the controller goes back to the schedule at the end of the current schedule period. The **House mode** select still turns it on for every room.
+
 ## 0.4.3
 
 Battery and radio alarms now work on more Danfoss controllers, and they tell you which thermostat needs attention.
