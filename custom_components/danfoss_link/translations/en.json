@@ -121,13 +121,9 @@
         "name": "Mode",
         "state": {
           "schedule": "Schedule",
-          "manual": "Manual"
+          "manual": "Manual",
+          "at_home": "At home"
         }
-      }
-    },
-    "switch": {
-      "at_home": {
-        "name": "At home"
       }
     },
     "sensor": {

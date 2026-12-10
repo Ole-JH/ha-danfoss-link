@@ -20,6 +20,7 @@ from .const import (
     MODE_VACATION,
     REGULATION_MANUAL,
     REGULATION_SCHEDULE,
+    ZONE_LIVING,
 )
 from .coordinator import DanfossLinkConfigEntry, DanfossLinkCoordinator
 from .entity import DanfossLinkEntity, DanfossLinkRoomEntity
@@ -31,6 +32,8 @@ _OPTIONS = {"AtHome": "at_home", "Vacation": "vacation", "Pause": "pause", "Boos
 _TYPES = {v: k for k, v in _OPTIONS.items()}
 # No mode active: the CC follows its weekly schedule (the app's normal state).
 _SCHEDULE = "schedule"
+# A room's own "home now" (the house mode's At home covers every room).
+_AT_HOME = "at_home"
 
 # Room regulation type -> option key; same setting as the climate entity's auto/heat.
 _REGULATION_OPTIONS = {REGULATION_SCHEDULE: "schedule", REGULATION_MANUAL: "manual"}
@@ -177,18 +180,61 @@ class DanfossLinkHouseMode(DanfossLinkEntity, SelectEntity):
 
 
 class DanfossLinkRoomMode(DanfossLinkRoomEntity, SelectEntity):
-    """Whether a room follows its weekly schedule or holds a manual setpoint."""
+    """Whether a room follows its weekly schedule, holds a manual setpoint, or is at home now.
+
+    At home is the CC's "home now" override for just this room, like picking
+    rooms on the CC panel. Rooms in the living zone change together. When
+    some rooms are left out, the CC ends the override at the end of the
+    current schedule period.
+    """
 
     _attr_translation_key = "room_mode"
-    _attr_options = list(_REGULATION_TYPES)
 
     def __init__(self, coordinator: DanfossLinkCoordinator, room_id: int) -> None:
         super().__init__(coordinator, room_id, "room_mode")
 
     @property
+    def options(self) -> list[str]:
+        options = list(_REGULATION_TYPES)
+        if any(mode.get("type") == MODE_AT_HOME for mode in self.coordinator.data.modes):
+            options.append(_AT_HOME)
+        return options
+
+    def _regulation(self) -> str | None:
+        return (self.room.get("regulation") or {}).get("type")
+
+    def _is_at_home(self) -> bool:
+        return self.room_id in self.coordinator.at_home_rooms()
+
+    @property
     def current_option(self) -> str | None:
-        regulation = (self.room.get("regulation") or {}).get("type")
+        regulation = self._regulation()
+        # The CC drops Manual rooms from "home now", so the two never overlap.
+        if regulation == REGULATION_SCHEDULE and self._is_at_home():
+            return _AT_HOME
         return _REGULATION_OPTIONS.get(regulation)
 
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        at_home = self.coordinator.active_at_home()
+        if at_home is None or not self._is_at_home():
+            return None
+        end = self.coordinator.data.parse_time(at_home, "endTime")
+        # When at home ends (None: not until it is turned off).
+        return {"at_home_end": end.isoformat() if end else None}
+
+    def _rooms(self) -> list[int]:
+        if self.room.get("zone") == ZONE_LIVING:
+            return self.coordinator.living_zone_rooms()
+        return [self.room_id]
+
     async def async_select_option(self, option: str) -> None:
+        if option == _AT_HOME:
+            if self._regulation() != REGULATION_SCHEDULE:
+                await self.async_set_regulation_type(REGULATION_SCHEDULE)
+            await self.coordinator.async_set_at_home_rooms(add=self._rooms(), remove=[])
+            return
+        if option == _SCHEDULE and self._is_at_home():
+            await self.coordinator.async_set_at_home_rooms(add=[], remove=self._rooms())
+            return
         await self.async_set_regulation_type(_REGULATION_TYPES[option])

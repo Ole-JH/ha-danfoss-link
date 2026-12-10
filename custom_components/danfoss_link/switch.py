@@ -1,4 +1,4 @@
-"""Switches for Danfoss Link on/off devices (e.g. Link plugs and relays) and per-room "home now"."""
+"""Switches for Danfoss Link on/off devices (e.g. Link plugs and relays)."""
 
 from __future__ import annotations
 
@@ -8,9 +8,8 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import MODE_AT_HOME, ZONE_LIVING
 from .coordinator import DanfossLinkConfigEntry, DanfossLinkCoordinator
-from .entity import DanfossLinkEntity, DanfossLinkRoomEntity
+from .entity import DanfossLinkEntity
 
 PARALLEL_UPDATES = 1
 
@@ -23,15 +22,10 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     coordinator = entry.runtime_data
-    entities: list[SwitchEntity] = [
+    async_add_entities(
         DanfossLinkOnOffDevice(coordinator, device_id)
         for device_id in coordinator.data.onoffdevices
-    ]
-    if any(mode.get("type") == MODE_AT_HOME for mode in coordinator.data.modes):
-        entities.extend(
-            DanfossLinkRoomAtHome(coordinator, room_id) for room_id in coordinator.data.rooms
-        )
-    async_add_entities(entities)
+    )
 
 
 class DanfossLinkOnOffDevice(DanfossLinkEntity, SwitchEntity):
@@ -92,38 +86,3 @@ class DanfossLinkOnOffDevice(DanfossLinkEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._set("Off")
-
-
-class DanfossLinkRoomAtHome(DanfossLinkRoomEntity, SwitchEntity):
-    """Whether the CC's "home now" override covers this room.
-
-    Like picking rooms on the CC panel. Rooms in the living zone go in and
-    out together. When some rooms are left out, the CC ends the override at
-    the end of the current schedule period.
-    """
-
-    _attr_translation_key = "at_home"
-
-    def __init__(self, coordinator: DanfossLinkCoordinator, room_id: int) -> None:
-        super().__init__(coordinator, room_id, "at_home")
-
-    def _rooms(self) -> list[int]:
-        if self.room.get("zone") == ZONE_LIVING:
-            return self.coordinator.living_zone_rooms()
-        return [self.room_id]
-
-    @property
-    def is_on(self) -> bool:
-        return self.room_id in self.coordinator.at_home_rooms()
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        at_home = self.coordinator.active_at_home()
-        end = self.coordinator.data.parse_time(at_home, "endTime") if at_home is not None else None
-        return {"end": end.isoformat() if end and self.is_on else None}
-
-    async def async_turn_on(self, **kwargs: Any) -> None:
-        await self.coordinator.async_set_at_home_rooms(add=self._rooms(), remove=[])
-
-    async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.coordinator.async_set_at_home_rooms(add=[], remove=self._rooms())

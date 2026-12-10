@@ -461,7 +461,7 @@ Home Assistant, every change put back afterwards:
   does it too, and the House mode select shows the covered rooms in an
   `at_home_rooms` attribute.
 - **Per-room "home now"** (issue #15, the CC panel can pick rooms): the
-  integration's per-room At home switch sends `rooms` with just the chosen
+  integration's per-room At home (in the room's Mode select) sends `rooms` with just the chosen
   rooms (living zone rooms always together), ending the override first and
   sending it again with the new list, as the House mode select does; the last
   room off sends `Inactive`. Whether the CC also accepts a new room list

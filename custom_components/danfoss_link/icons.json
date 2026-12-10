@@ -18,14 +18,6 @@
       "outdoor_temperature": {
         "default": "mdi:sun-thermometer-outline"
       }
-    },
-    "switch": {
-      "at_home": {
-        "default": "mdi:home-account",
-        "state": {
-          "off": "mdi:home-outline"
-        }
-      }
     }
   },
   "services": {

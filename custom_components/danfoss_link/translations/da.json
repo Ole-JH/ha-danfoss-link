@@ -121,13 +121,9 @@
         "name": "Tilstand",
         "state": {
           "schedule": "Ugeprogram",
-          "manual": "Manuel"
+          "manual": "Manuel",
+          "at_home": "Hjemme"
         }
-      }
-    },
-    "switch": {
-      "at_home": {
-        "name": "Hjemme"
       }
     },
     "sensor": {
