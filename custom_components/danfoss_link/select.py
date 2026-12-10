@@ -183,8 +183,8 @@ class DanfossLinkRoomMode(DanfossLinkRoomEntity, SelectEntity):
     """Whether a room follows its weekly schedule, holds a manual setpoint, or is at home now.
 
     At home is the CC's "home now" override for just this room, like picking
-    rooms on the CC panel. Rooms in the living zone change together. Like the
-    CC's home button, it lasts until the schedule next switches.
+    rooms on the CC panel. Rooms in the living zone change together. With
+    only some rooms, the CC ends it at the end of the current schedule period.
     """
 
     _attr_translation_key = "room_mode"
@@ -219,7 +219,7 @@ class DanfossLinkRoomMode(DanfossLinkRoomEntity, SelectEntity):
         if at_home is None or not self._is_at_home():
             return None
         end = self.coordinator.data.parse_time(at_home, "endTime")
-        # When at home ends, if the CC says (it does not for every room).
+        # When at home ends; the CC sets none when every room is at home.
         return {"at_home_end": end.isoformat() if end else None}
 
     def _rooms(self) -> list[int]:

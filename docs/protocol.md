@@ -455,10 +455,9 @@ Home Assistant, every change put back afterwards:
   rooms (re-tested with `[0,2,5,6,7,8,9]`, the Manual bedroom left out) gives
   `endTime` = the end of the current schedule period, so a partial override
   ends there; with every room, Manual ones included, it reports no end
-  (`2099-12-31T23:59:59`). That is only the reported end: Ole's House mode
-  history (Dec 2026) shows an every-room override ending at the next switch
-  of the house schedule too (e.g. AtHome -> `currentState` Away / Asleep at
-  the schedule's change, House mode back to Schedule). The
+  (`2099-12-31T23:59:59`) and stays on. (Ole's House mode history, Dec 2026,
+  shows a few drops back to Schedule that Home Assistant did not cause; they
+  match no room or house schedule switch, so the cause is unknown.) The
   CC also drops rooms that are already Manual from the list when another room
   switches to Manual. The integration
   now does that when it switches rooms back to Schedule, re-selecting At home
