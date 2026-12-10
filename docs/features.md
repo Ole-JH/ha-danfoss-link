@@ -4,9 +4,9 @@
 |---|---|---|
 | `climate` | room | Current and target temperature. **Auto** = Schedule, **Heat** = Manual (see [Modes](#modes)). Shows whether the room is heating. |
 | `sensor` temperature | room | Room temperature for history/statistics |
-| `select` mode | room | **Schedule** / **Manual**, the same setting as the thermostat's Auto/Heat, for dashboards and automations |
+| `select` mode | room | **Schedule** / **Manual** / **At home**. Schedule and Manual are the same setting as the thermostat's Auto/Heat. At home turns on home mode for just this room; living zone rooms change together. See [Home mode](#home-mode-at-home). |
 | `number` at-home / away temperature | room | The two temperatures the schedule switches between |
-| `select` house mode | CC | Schedule (no override) / At home / Vacation / Pause (/ Boost if your CC has it) |
+| `select` house mode | CC | Schedule (no override) / At home (every room) / Vacation / Pause (/ Boost if your CC has it) |
 | `sensor` house state | CC | What the CC is doing now: at home / away / asleep from the schedule, or the active mode |
 | `number` vacation temperature | CC | Temperature used in vacation mode |
 | `sensor` pause start / end | CC | When a planned or running pause starts and ends; unknown when there is none (or no end: until resumed) |
@@ -130,10 +130,54 @@ show_vacation: true
 durations: [1, 2, 4, 8]             # quick pause choices, in hours
 ```
 
+## Home mode (At home)
+
+*At home* is the CC's "home now" button: the rooms it covers use their
+comfort (at-home) temperature now, even if the weekly schedule says away.
+It sits on top of the schedule, so only rooms on Schedule can be at home;
+the CC takes a room out as soon as it is switched to Manual.
+
+**For every room:** set the CC's **House mode** to **At home**.
+
+**For some rooms** (like picking rooms on the CC's display): set the room's
+**Mode** to **At home**. A room's Mode has three choices:
+
+| Choose | What happens |
+|---|---|
+| **At home** | The room is added to the CC's home-now list. A Manual room is switched to Schedule first. |
+| **Schedule** | The room is taken out of the list and follows its weekly schedule again. When the last room is taken out, home now is turned off. |
+| **Manual** | The room holds its manual temperature; the CC takes it out of the list. (A room that was already Manual when House mode → At home was chosen can stay in the CC's list; its Mode shows Manual, and it holds its manual temperature.) |
+
+**Living zone:** the rooms in the living zone always change together, as they
+share one Schedule/Manual setting. Choosing At home (or Schedule or Manual)
+on any living zone room changes every room in the zone. Rooms outside the
+living zone change one at a time. So "the living zone and the bathroom at
+home" is two choices: At home on any living zone room, and At home on the
+bathroom.
+
+**When it ends:** the CC may set an end time; when it does, the room's Mode
+shows it in its `at_home_end` attribute. It did once for some rooms (the end
+of the current schedule period), but in later tests, for some rooms and for
+every room, it set none. Without an end time it normally stays on until it
+is turned off, though on a real CC it has a few times dropped back to the
+schedule by itself. You can always end it with Schedule (a room) or House
+mode → Schedule (every room); a pause or vacation also replaces it.
+
+**What House mode shows:** **At home** whenever any room is at home; its
+`at_home_rooms` attribute lists which. Choosing **At home** there adds every
+room; choosing **Schedule** ends home now for every room.
+
+**Rooms back from Manual:** after House mode → At home, a room switched from
+Manual back to Schedule joins home now again, as you would expect from "the
+whole house is at home". After picking rooms one by one, it does not: those
+rooms were chosen by hand. Home Assistant remembers which of the two you did
+only while it runs; after a restart it assumes every room.
+
 ## Living zone
 
 The rooms in the living zone share one Schedule/Manual setting and one weekly
-schedule; each keeps its own comfort and away temperatures. The **Living
+schedule; each keeps its own comfort and away temperatures. They also go in and
+out of [home mode](#home-mode-at-home) together. The **Living
 zone** sensor on the CC counts its rooms and lists them (`rooms`,
 `entity_id`), the rooms outside it (`other_entity_id`), the zone's mode
 (`hvac_mode`: `auto` = schedule, `heat` = manual) and its schedule.
@@ -170,6 +214,7 @@ How the integration compares with the Danfoss Link app (1.3.x).
 | Temperature or battery level per thermostat | ❌ | Not possible: the CC reports one temperature per room and no battery levels (not in the app either). Low and critical battery alarms feed the room's battery sensor |
 | Change which rooms are in the living zone | ❌ | Tried and not possible: the CC refuses it over the network (not in the app either). Only on the CC's display |
 | House modes: at home, vacation, pause, boost | ✅ | House mode select and house state sensor |
+| At home for some rooms only | ✅ | At home in the room's Mode select |
 | Pause with an end time, planned pause | ✅ | `pause` / `cancel_pause` actions and the pause & vacation card |
 | Vacation temperature | ✅ | Number entity |
 | Planned vacation with dates | ✅ | `plan_vacation` / `cancel_vacation` actions |

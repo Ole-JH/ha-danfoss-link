@@ -131,6 +131,8 @@ class DanfossLinkCoordinator(DataUpdateCoordinator[DanfossLinkData]):
         # room id -> weekly schedule from api/rooms/{id}, and when it was read.
         self._schedules: dict[int, dict[str, Any]] = {}
         self._schedules_fetched: datetime | None = None
+        # Whether Home Assistant last sent "home now" for only some rooms.
+        self._at_home_partial = False
         # (room id, section, key) -> a setpoint last set from Home Assistant,
         # such as ("setpoint", "temperature"), until the CC shows it.
         self._setpoints: dict[tuple[int, str, str], PendingSetpoint] = {}
@@ -368,6 +370,7 @@ class DanfossLinkCoordinator(DataUpdateCoordinator[DanfossLinkData]):
         Schedule. ``restart`` ends the override first so it can be sent again
         with the full room list.
         """
+        self._at_home_partial = not set(rooms).issuperset(self.data.rooms)
         uri = f"/api/modes/{MODE_ENDPOINTS[MODE_AT_HOME]}"
         if restart:
             await self._send("PUT", uri, {"type": MODE_AT_HOME, "state": MODE_INACTIVE})
@@ -377,6 +380,37 @@ class DanfossLinkCoordinator(DataUpdateCoordinator[DanfossLinkData]):
             # The CC requires the list of rooms the mode applies to.
             {"type": MODE_AT_HOME, "state": MODE_ACTIVE, "rooms": sorted(rooms)},
         )
+
+    def at_home_rooms(self) -> list[int]:
+        """Ids of the rooms the active "home now" override covers."""
+        at_home = self.active_at_home()
+        return list(at_home.get("rooms") or []) if at_home is not None else []
+
+    def at_home_is_partial(self) -> bool:
+        """Whether Home Assistant last turned on "home now" for only some rooms.
+
+        The CC cannot tell: it reports an end time both for an override that
+        was sent for some rooms and for one that lost rooms switched to Manual.
+        """
+        return self._at_home_partial and self.active_at_home() is not None
+
+    async def async_set_at_home_rooms(self, add: list[int], remove: list[int]) -> None:
+        """Add rooms to or take rooms out of the "home now" override, then refresh.
+
+        Like the CC panel's room list: the override covers just the rooms
+        given. It ends when the last room is taken out.
+        """
+        current = self.at_home_rooms()
+        rooms = sorted((set(current) | set(add)) - set(remove))
+        if rooms == sorted(current) and (rooms or self.active_at_home() is None):
+            return
+        uri = f"/api/modes/{MODE_ENDPOINTS[MODE_AT_HOME]}"
+        if not rooms:
+            await self.async_write("PUT", uri, {"type": MODE_AT_HOME, "state": MODE_INACTIVE})
+            return
+        await self.async_start_at_home(rooms, restart=self.active_at_home() is not None)
+        self.forget_setpoints()
+        await self.async_refresh()
 
     def mode_info(self, mode_type: str) -> tuple[str | None, datetime | None, datetime | None]:
         """("active" / "planned" / None, start, end) of a vacation or pause."""

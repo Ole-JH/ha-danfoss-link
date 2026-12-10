@@ -93,12 +93,14 @@ class DanfossLinkRoomEntity(CoordinatorEntity[DanfossLinkCoordinator]):
         # Switching to Manual drops the rooms from an active "home now"
         # override, and the CC does not add them back on Schedule: do that
         # here, so the rooms follow the house mode again. Send every room, as
-        # the House mode select does: with only some rooms the CC ends the
-        # override at the next schedule period instead of keeping it.
+        # the House mode select does (the CC treats a list that misses rooms
+        # as "some rooms"). Not when "home now" was turned on for only some
+        # rooms (At home in a room's Mode): those rooms are picked by hand.
         at_home = coordinator.active_at_home()
         if (
             regulation_type == REGULATION_SCHEDULE
             and at_home is not None
+            and not coordinator.at_home_is_partial()
             and not set(at_home.get("rooms") or []).issuperset(rooms)
         ):
             await coordinator.async_start_at_home(sorted(coordinator.data.rooms), restart=True)
