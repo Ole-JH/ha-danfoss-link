@@ -65,9 +65,9 @@ it in an area.
 |---|---|---|
 | `climate` | room | Current and target temperature. **Auto** = Schedule, **Heat** = Manual (see [Modes](docs/features.md#modes)). Shows whether the room is heating. |
 | `sensor` temperature | room | Room temperature for history/statistics |
-| `select` mode | room | **Schedule** / **Manual**, the same setting as the thermostat's Auto/Heat, for dashboards and automations |
+| `select` mode | room | **Schedule** / **Manual** / **At home**. Schedule and Manual are the same setting as the thermostat's Auto/Heat. At home turns on home mode for just this room, like picking rooms on the CC panel; living zone rooms change together. See [Home mode](docs/features.md#home-mode-at-home). |
 | `number` at-home / away temperature | room | The two temperatures the schedule switches between |
-| `select` house mode | CC | Schedule (no override) / At home / Vacation / Pause (/ Boost if your CC has it) |
+| `select` house mode | CC | Schedule (no override) / At home (every room) / Vacation / Pause (/ Boost if your CC has it) |
 | `sensor` house state | CC | What the CC is doing now: at home / away / asleep from the schedule, or the active mode |
 | `number` vacation temperature | CC | Temperature used in vacation mode |
 | `sensor` pause start / end | CC | When a planned or running pause starts and ends; unknown when there is none (or no end: until resumed) |

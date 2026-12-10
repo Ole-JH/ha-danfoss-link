@@ -121,7 +121,8 @@
         "name": "Mode",
         "state": {
           "schedule": "Schedule",
-          "manual": "Manual"
+          "manual": "Manual",
+          "at_home": "At home"
         }
       }
     },

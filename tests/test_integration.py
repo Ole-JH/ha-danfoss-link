@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterator
+import copy
 from datetime import UTC, datetime, timedelta
 import functools
 import json
@@ -725,6 +726,118 @@ async def test_reselecting_at_home_covers_all_rooms(hass: HomeAssistant, fake: F
         blocking=True,
     )  # fmt: skip
     assert not [r for r in fake.requests if r[0] != "GET"]
+
+
+def _add_living_room(fake: FakeMDG) -> None:
+    """A second room in the living zone (the fake CC has one by default)."""
+    kitchen = copy.deepcopy(fake.state["/api/rooms"][0])
+    kitchen.update(id=2, name="Kitchen")
+    fake.state["/api/rooms"].append(kitchen)
+
+
+async def _room_mode(hass: HomeAssistant, entity: str, option: str) -> None:
+    await hass.services.async_call(
+        SELECT_DOMAIN, SERVICE_SELECT_OPTION, {ATTR_ENTITY_ID: entity, "option": option},
+        blocking=True,
+    )  # fmt: skip
+    await hass.async_block_till_done()
+
+
+async def test_room_at_home(hass: HomeAssistant, fake: FakeMDG) -> None:
+    _add_living_room(fake)
+    fake.state["/api/rooms"][1]["regulation"]["type"] = "Schedule"
+    await _setup(hass)
+    house = "select.my_home_house_mode"
+    bathroom = "select.bathroom_mode"
+    living = "select.living_room_mode"
+    assert hass.states.get(bathroom).state == "schedule"
+    assert hass.states.get(bathroom).attributes["options"] == ["schedule", "manual", "at_home"]
+
+    # One room: the override covers just that room.
+    fake.requests.clear()
+    await _room_mode(hass, bathroom, "at_home")
+    writes = [r for r in fake.requests if r[0] != "GET"]
+    assert writes == [
+        ("PUT", "/api/modes/athome", {"type": "AtHome", "state": "Active", "rooms": [1]}),
+    ]
+    assert hass.states.get(bathroom).state == "at_home"
+    assert hass.states.get(living).state == "schedule"
+    assert hass.states.get(house).state == "at_home"
+
+    # A living-zone room brings the whole living zone in.
+    fake.requests.clear()
+    await _room_mode(hass, living, "at_home")
+    writes = [r for r in fake.requests if r[0] != "GET"]
+    assert writes == [
+        ("PUT", "/api/modes/athome", {"type": "AtHome", "state": "Inactive"}),
+        ("PUT", "/api/modes/athome", {"type": "AtHome", "state": "Active", "rooms": [0, 1, 2]}),
+    ]
+    assert hass.states.get("select.kitchen_mode").state == "at_home"
+
+    # Back to Schedule leaves the others at home.
+    fake.requests.clear()
+    await _room_mode(hass, "select.kitchen_mode", "schedule")
+    writes = [r for r in fake.requests if r[0] != "GET"]
+    assert writes[-1] == (
+        "PUT",
+        "/api/modes/athome",
+        {"type": "AtHome", "state": "Active", "rooms": [1]},
+    )
+    assert hass.states.get(living).state == "schedule"
+    assert hass.states.get(bathroom).state == "at_home"
+
+    # Manual: the CC takes the room out (the last one, so it ends).
+    fake.requests.clear()
+    await _room_mode(hass, bathroom, "manual")
+    writes = [r for r in fake.requests if r[0] != "GET"]
+    assert writes == [("PATCH", "/api/rooms/1", {"id": 1, "regulation": {"type": "Manual"}})]
+    assert hass.states.get(bathroom).state == "manual"
+
+
+async def test_room_at_home_from_manual(hass: HomeAssistant, fake: FakeMDG) -> None:
+    await _setup(hass)
+    bathroom = "select.bathroom_mode"
+    assert hass.states.get(bathroom).state == "manual"
+    fake.requests.clear()
+    await _room_mode(hass, bathroom, "at_home")
+    writes = [r for r in fake.requests if r[0] != "GET"]
+    assert writes == [
+        ("PATCH", "/api/rooms/1", {"id": 1, "regulation": {"type": "Schedule"}}),
+        ("PUT", "/api/modes/athome", {"type": "AtHome", "state": "Active", "rooms": [1]}),
+    ]
+    assert hass.states.get(bathroom).state == "at_home"
+
+    # The last room back to Schedule ends the override.
+    fake.requests.clear()
+    await _room_mode(hass, bathroom, "schedule")
+    writes = [r for r in fake.requests if r[0] != "GET"]
+    assert writes == [("PUT", "/api/modes/athome", {"type": "AtHome", "state": "Inactive"})]
+    assert hass.states.get(bathroom).state == "schedule"
+    assert hass.states.get("select.my_home_house_mode").state == "schedule"
+
+
+async def test_room_at_home_shows_end(hass: HomeAssistant, fake: FakeMDG) -> None:
+    fake.state["/api/rooms"][1]["regulation"]["type"] = "Schedule"
+    fake.state["/api/modes"][0] = {
+        "type": "AtHome", "state": "Active", "rooms": [1], "endTime": "2026-10-16T08:00:00",
+    }  # fmt: skip
+    await _setup(hass)
+    state = hass.states.get("select.bathroom_mode")
+    assert state.state == "at_home"
+    assert state.attributes["at_home_end"] == "2026-10-16T08:00:00+00:00"
+    assert "at_home_end" not in hass.states.get("select.living_room_mode").attributes
+
+
+async def test_schedule_keeps_partial_at_home(hass: HomeAssistant, fake: FakeMDG) -> None:
+    await _setup(hass)
+    # Home now for the bathroom only, picked by hand ...
+    await _room_mode(hass, "select.bathroom_mode", "at_home")
+    await _room_mode(hass, "select.living_room_mode", "manual")
+    # ... so the living room going back to Schedule does not join it.
+    fake.requests.clear()
+    await _room_mode(hass, "select.living_room_mode", "schedule")
+    assert not [r for r in fake.requests if r[0] != "GET" and r[1].startswith("/api/modes")]
+    assert hass.states.get("select.living_room_mode").state == "schedule"
 
 
 async def test_house_state_manual(hass: HomeAssistant, fake: FakeMDG) -> None:
@@ -1544,3 +1657,25 @@ async def test_set_schedule_falls_back_to_one_day_per_patch(
     ]
     week = hass.states.get("climate.living_room").attributes["schedule"]
     assert week["monday"] == week["sunday"] == ["06:00-08:00"]
+
+
+async def test_room_at_home_from_manual_during_house_at_home(
+    hass: HomeAssistant, fake: FakeMDG
+) -> None:
+    await _setup(hass)
+    house = "select.my_home_house_mode"
+    # Every room at home; the Manual bathroom drops out on the CC ...
+    await _room_mode(hass, house, "at_home")
+    await _room_mode(hass, "select.bathroom_mode", "manual")
+    assert hass.states.get(house).attributes["at_home_rooms"] == ["Living room"]
+    # ... and At home on it brings it back, with every room as before.
+    fake.requests.clear()
+    await _room_mode(hass, "select.bathroom_mode", "at_home")
+    writes = [r for r in fake.requests if r[0] != "GET"]
+    assert writes == [
+        ("PATCH", "/api/rooms/1", {"id": 1, "regulation": {"type": "Schedule"}}),
+        ("PUT", "/api/modes/athome", {"type": "AtHome", "state": "Inactive"}),
+        ("PUT", "/api/modes/athome", {"type": "AtHome", "state": "Active", "rooms": [0, 1]}),
+    ]
+    assert hass.states.get("select.bathroom_mode").state == "at_home"
+    assert hass.states.get("select.living_room_mode").state == "at_home"

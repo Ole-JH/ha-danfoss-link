@@ -4,6 +4,18 @@ Each release's GitHub release notes are taken from its section below. Add a
 `## <version>` section matching the version in `manifest.json` before the
 release PR to `main` is merged.
 
+## 0.5.0
+
+Turn on home mode for just some rooms, like on the controller's own display.
+
+### New
+
+- **Home mode for just some rooms.** Each room's **Mode** now has an **At home** choice next to Schedule and Manual. Pick it for, say, the living zone and the kitchen, and only those rooms warm up to their at-home temperature. Rooms in the living zone always switch together. Choose **Schedule** to take a room out again. **House mode → At home** still turns it on for the whole house.
+
+### Upgrading
+
+Update in HACS and restart Home Assistant. Nothing else to do: your entities, dashboards and automations stay as they are.
+
 ## 0.4.3
 
 Battery and radio alarms now work on more Danfoss controllers, and they tell you which thermostat needs attention.
