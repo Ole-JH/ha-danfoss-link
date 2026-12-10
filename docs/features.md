@@ -146,7 +146,7 @@ the CC takes a room out as soon as it is switched to Manual.
 |---|---|
 | **At home** | The room is added to the CC's home-now list. A Manual room is switched to Schedule first. |
 | **Schedule** | The room is taken out of the list and follows its weekly schedule again. When the last room is taken out, home now is turned off. |
-| **Manual** | The room holds its manual temperature; the CC takes it out of the list. |
+| **Manual** | The room holds its manual temperature; the CC takes it out of the list. (A room that was already Manual when House mode → At home was chosen can stay in the CC's list; its Mode shows Manual, and it holds its manual temperature.) |
 
 **Living zone:** the rooms in the living zone always change together, as they
 share one Schedule/Manual setting. Choosing At home (or Schedule or Manual)
@@ -155,14 +155,13 @@ living zone change one at a time. So "the living zone and the bathroom at
 home" is two choices: At home on any living zone room, and At home on the
 bathroom.
 
-**When it ends:** with only some rooms at home, the CC sets home now to end
-when the current schedule period ends, and the room's Mode shows that time in
-its `at_home_end` attribute. With every room at home (House mode) the CC sets
-no end time; it normally stays on until it is turned off, but on a real CC it
-has a few times dropped back to the schedule by itself, at least once right
-at a room's schedule switch. Either way you can end it sooner with Schedule
-(a room) or House mode → Schedule (every room); a pause or vacation also
-replaces it.
+**When it ends:** the CC may set an end time; when it does, the room's Mode
+shows it in its `at_home_end` attribute. It did once for some rooms (the end
+of the current schedule period), but in later tests, for some rooms and for
+every room, it set none. Without an end time it normally stays on until it
+is turned off, though on a real CC it has a few times dropped back to the
+schedule by itself. You can always end it with Schedule (a room) or House
+mode → Schedule (every room); a pause or vacation also replaces it.
 
 **What House mode shows:** **At home** whenever any room is at home; its
 `at_home_rooms` attribute lists which. Choosing **At home** there adds every

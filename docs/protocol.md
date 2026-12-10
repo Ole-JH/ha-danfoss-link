@@ -478,6 +478,23 @@ Home Assistant, every change put back afterwards:
   Manual (both get an `endTime`), so Home Assistant remembers whether it last
   sent a partial list and then does not add rooms back when they return to
   Schedule (only while it runs; after a restart it assumes every room).
+- **Per-room "home now", live test** (Ole's CC, firmware 4.2.1724,
+  2026-12-10, integration PR #16, starting from every room at home and put
+  back afterwards):
+  - Kontor (living zone) -> Schedule: rooms `[0,2,3,5,6,7,8,9]` ->
+    `[2,3]`, the whole living zone out, `endTime` still
+    `2099-12-31T23:59:59`. The Manual bathroom (2) stays in the list when it
+    was sent in it.
+  - Køkken -> At home and Soveværelse -> Schedule fired back to back: the
+    CC ended at `[0,2,5,6,7,8,9]`, so the second change saw the first (Home
+    Assistant runs them one after another). Each change took up to about a
+    minute through the relay.
+  - The `Inactive` + `Active` pair works; whether `Active` alone would do is
+    still untested.
+  - `endTime` stayed `2099-12-31T23:59:59` for every list, also
+    `[0,2,5,6,7,8,9]`, which on 2026-11-02 (bedroom then Manual) got the end
+    of the current schedule period. When the CC sets an end is unknown.
+  - House mode -> At home brought back `[0,2,3,5,6,7,8,9]`.
 - **`currentState: "Manual"`** is reported while the living zone is on
   Manual (seen with one other room on Schedule). Rooms on Manual report
   `state: "Normal"`, `mode: "Manual"`; rooms covered by AtHome report
