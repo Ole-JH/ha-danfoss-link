@@ -155,12 +155,14 @@ living zone change one at a time. So "the living zone and the bathroom at
 home" is two choices: At home on any living zone room, and At home on the
 bathroom.
 
-**When it ends:** with only some rooms at home, the CC ends home now by itself
-at the end of the current schedule period, and the rooms follow their schedule
-again; the room's Mode shows when in its `at_home_end` attribute. With every
-room at home (House mode) the CC sets no end and keeps it until it is turned
-off. Either way you can end it sooner with Schedule (a room) or House mode →
-Schedule (every room); a pause or vacation also replaces it.
+**When it ends:** with only some rooms at home, the CC sets home now to end
+when the current schedule period ends, and the room's Mode shows that time in
+its `at_home_end` attribute. With every room at home (House mode) the CC sets
+no end time; it normally stays on until it is turned off, but on a real CC it
+has a few times dropped back to the schedule by itself, at least once right
+at a room's schedule switch. Either way you can end it sooner with Schedule
+(a room) or House mode → Schedule (every room); a pause or vacation also
+replaces it.
 
 **What House mode shows:** **At home** whenever any room is at home; its
 `at_home_rooms` attribute lists which. Choosing **At home** there adds every

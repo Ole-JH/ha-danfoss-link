@@ -1657,3 +1657,25 @@ async def test_set_schedule_falls_back_to_one_day_per_patch(
     ]
     week = hass.states.get("climate.living_room").attributes["schedule"]
     assert week["monday"] == week["sunday"] == ["06:00-08:00"]
+
+
+async def test_room_at_home_from_manual_during_house_at_home(
+    hass: HomeAssistant, fake: FakeMDG
+) -> None:
+    await _setup(hass)
+    house = "select.my_home_house_mode"
+    # Every room at home; the Manual bathroom drops out on the CC ...
+    await _room_mode(hass, house, "at_home")
+    await _room_mode(hass, "select.bathroom_mode", "manual")
+    assert hass.states.get(house).attributes["at_home_rooms"] == ["Living room"]
+    # ... and At home on it brings it back, with every room as before.
+    fake.requests.clear()
+    await _room_mode(hass, "select.bathroom_mode", "at_home")
+    writes = [r for r in fake.requests if r[0] != "GET"]
+    assert writes == [
+        ("PATCH", "/api/rooms/1", {"id": 1, "regulation": {"type": "Schedule"}}),
+        ("PUT", "/api/modes/athome", {"type": "AtHome", "state": "Inactive"}),
+        ("PUT", "/api/modes/athome", {"type": "AtHome", "state": "Active", "rooms": [0, 1]}),
+    ]
+    assert hass.states.get("select.bathroom_mode").state == "at_home"
+    assert hass.states.get("select.living_room_mode").state == "at_home"
