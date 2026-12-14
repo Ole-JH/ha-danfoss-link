@@ -35,8 +35,9 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     entities: list[SensorEntity] = [
         DanfossLinkRoomTemperature(coordinator, room_id)
-        for room_id, room in coordinator.data.rooms.items()
-        if "ambientTemperature" in room
+        # Every room, as the climate entities: a room can lack ambientTemperature
+        # at setup and report it later.
+        for room_id in coordinator.data.rooms
     ]
     entities.append(DanfossLinkAlarms(coordinator))
     if coordinator.data.status.get("currentState"):
