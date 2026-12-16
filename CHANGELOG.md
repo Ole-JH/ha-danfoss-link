@@ -4,6 +4,18 @@ Each release's GitHub release notes are taken from its section below. Add a
 `## <version>` section matching the version in `manifest.json` before the
 release PR to `main` is merged.
 
+## 0.5.1
+
+A fix for room temperature sensors that could go missing after a restart.
+
+### Fixed
+
+- **Room temperature sensors come back after a restart.** If the controller hadn't sent a room's temperature yet when Home Assistant started, that room's temperature sensor stayed unavailable until you reloaded the integration. Now every room gets its sensor right away, and it shows the temperature as soon as the controller reports it. Thanks @simonwestenholz (#18, #19).
+
+### Upgrading
+
+Update in HACS and restart Home Assistant. Nothing else to do: your entities, dashboards and automations stay as they are.
+
 ## 0.5.0
 
 Turn on home mode for just some rooms, like on the controller's own display.
