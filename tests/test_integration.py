@@ -273,6 +273,19 @@ async def test_setup_creates_entities(
     assert entry.state is ConfigEntryState.NOT_LOADED
 
 
+async def test_temperature_sensor_without_reading_at_setup(
+    hass: HomeAssistant, fake: FakeMDG
+) -> None:
+    temperature = fake.state["/api/rooms"][1].pop("ambientTemperature")
+    entry = await _setup(hass)
+    assert hass.states.get("sensor.bathroom_temperature").state == "unknown"
+
+    fake.state["/api/rooms"][1]["ambientTemperature"] = temperature
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.bathroom_temperature").state == "23.1"
+
+
 async def test_diagnostic_entities(hass: HomeAssistant, fake: FakeMDG) -> None:
     with patch(
         "homeassistant.helpers.entity.Entity.entity_registry_enabled_default",
