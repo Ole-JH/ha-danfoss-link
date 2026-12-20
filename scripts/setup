@@ -3,6 +3,8 @@
 #
 #   scripts/setup                          # the Home Assistant release we target
 #   HA_VERSION=2026.12.0b0 scripts/setup   # try a beta before it ships
+#   HA_VERSION=latest scripts/setup        # the newest stable release on PyPI
+#   HA_VERSION=beta scripts/setup          # the newest release, beta included
 #
 # From 2026.11 Home Assistant publishes its own test package,
 # pytest-homeassistant, with one release per Home Assistant release. Its
@@ -13,6 +15,23 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 HA_VERSION="${HA_VERSION:-2026.11.0}"
+if [[ "$HA_VERSION" == latest || "$HA_VERSION" == beta ]]; then
+  HA_VERSION="$(python3 - "$HA_VERSION" <<'PY'
+import json, re, sys, urllib.request
+
+with urllib.request.urlopen("https://pypi.org/pypi/homeassistant/json") as resp:
+    data = json.load(resp)
+if sys.argv[1] == "latest":
+    print(data["info"]["version"])
+else:
+    versions = {}
+    for v in data["releases"]:
+        if m := re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:b(\d+))?", v):
+            versions[v] = (*map(int, m.groups(default=str(1 << 30))),)
+    print(max(versions, key=versions.get))
+PY
+)"
+fi
 month="$(cut -d. -f1-2 <<<"$HA_VERSION")"
 next_month="$(python3 -c "y, m = map(int, '$month'.split('.')); print(f'{y + m // 12}.{m % 12 + 1}')")"
 

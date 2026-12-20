@@ -4,7 +4,9 @@ on:
   push:
   pull_request:
   schedule:
-    - cron: "0 4 * * 1"
+    # Mondays and Thursdays, so a new Home Assistant release or beta (usually
+    # out on a Wednesday) is tested within a day.
+    - cron: "0 4 * * 1,4"
 
 jobs:
   hassfest:
@@ -41,6 +43,15 @@ jobs:
           - ha: "2026.11.0"
             python: "3.14"
             install: HA_VERSION=2026.11.0 scripts/setup && echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+          # The newest stable release and the newest beta, resolved from PyPI at
+          # run time. Tests fail on any deprecation Home Assistant logs for us
+          # (tests/conftest.py), so these catch them before users see them.
+          - ha: latest
+            python: "3.14"
+            install: HA_VERSION=latest scripts/setup && echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+          - ha: beta
+            python: "3.14"
+            install: HA_VERSION=beta scripts/setup && echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -15,9 +15,13 @@ installs Home Assistant, its test package and the linters into `.venv`.
 To try an upcoming Home Assistant release, install its beta and run the tests again:
 
 ```bash
-HA_VERSION=2026.12.0b0 scripts/setup
+HA_VERSION=beta scripts/setup     # or latest, or an exact version like 2026.12.0b0
 scripts/test
 ```
+
+Every test fails if Home Assistant logs that the integration uses a deprecated API
+(`tests/conftest.py`). Home Assistant logs these, rather than raising Python warnings,
+about a year before the API stops working, so running the newest beta finds them early.
 
 ## Without the dev container
 
@@ -32,7 +36,9 @@ Older releases are tested with `pytest-homeassistant-custom-component` instead
 (`pip install -r requirements_test.txt`). The tests work with both: helpers are
 imported through `tests/common.py`. CI runs the suite on the oldest release `hacs.json`
 allows (2025.10.0), on the newest one `pytest-homeassistant-custom-component` supports,
-and on 2026.11.0.
+on 2026.11.0, and on the newest stable release and newest beta on PyPI. Besides every
+push, it runs on Monday and Thursday mornings, so a new Home Assistant release or beta
+is tested within a day of coming out.
 
 The tests run the real client against `tests/fake_mdg.py`, a local fake of the relay
 and CC (including the CC's side of pairing) that uses OpenSSL on the server side.
