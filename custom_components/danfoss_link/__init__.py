@@ -72,10 +72,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: DanfossLinkConfigEntry) 
     entry.runtime_data = coordinator
     await coordinator.planned_pause.async_load()
     # Register the CC first so the room devices can name it as their parent.
+    info = controller_device_info(coordinator)
+    # Older Home Assistant versions return a plain dict.
+    fields = info if isinstance(info, dict) else info.as_dict()
     coordinator.controller_device_id = (
-        dr.async_get(hass)
-        .async_get_or_create(config_entry_id=entry.entry_id, **controller_device_info(coordinator))
-        .id
+        dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **fields).id
     )
     if entry.options.get(CONF_ALARM_NOTIFICATIONS, True):
         notifier = AlarmNotifier(hass, coordinator)
