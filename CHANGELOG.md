@@ -6,7 +6,11 @@ release PR to `main` is merged.
 
 ## 0.5.2
 
-A small update that keeps the integration working with future Home Assistant versions.
+German translation, and ready for future Home Assistant versions.
+
+### New
+
+- **German translation.** If Home Assistant is set to German, setup, entity names, modes and actions now show in German. Alarm notifications and the schedule and pause & vacation cards are still in English for now. Thanks @treckertom.
 
 ### Fixed
 
