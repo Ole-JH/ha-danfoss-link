@@ -14,18 +14,14 @@ from typing import Any
 from unittest.mock import PropertyMock, patch
 
 from homeassistant.components import persistent_notification
-from homeassistant.components.button import DOMAIN as BUTTON_DOMAIN, SERVICE_PRESS
+from homeassistant.components.button import DOMAIN as BUTTON_DOMAIN
 from homeassistant.components.climate import (
-    ATTR_HVAC_ACTION,
-    ATTR_HVAC_MODE,
     DOMAIN as CLIMATE_DOMAIN,
-    SERVICE_SET_HVAC_MODE,
-    SERVICE_SET_TEMPERATURE,
     HVACAction,
     HVACMode,
 )
-from homeassistant.components.number import DOMAIN as NUMBER_DOMAIN, SERVICE_SET_VALUE
-from homeassistant.components.select import DOMAIN as SELECT_DOMAIN, SERVICE_SELECT_OPTION
+from homeassistant.components.number import DOMAIN as NUMBER_DOMAIN
+from homeassistant.components.select import DOMAIN as SELECT_DOMAIN
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState, ConfigFlowResult
 from homeassistant.const import (
@@ -232,11 +228,11 @@ async def test_setup_creates_entities(
     assert living.state == HVACMode.AUTO
     assert living.attributes["current_temperature"] == 20.6
     assert living.attributes[ATTR_TEMPERATURE] == 21.0
-    assert living.attributes[ATTR_HVAC_ACTION] == HVACAction.HEATING
+    assert living.attributes["hvac_action"] == HVACAction.HEATING
     assert living.attributes["max_temp"] == 28.0
     bathroom = hass.states.get("climate.bathroom")
     assert bathroom.state == HVACMode.HEAT
-    assert bathroom.attributes[ATTR_HVAC_ACTION] == HVACAction.IDLE
+    assert bathroom.attributes["hvac_action"] == HVACAction.IDLE
     # Weekly schedule: the at home periods; away (setback) fills the rest.
     week = living.attributes["schedule"]
     assert week["monday"] == ["06:00-08:00", "16:00-22:30"]
@@ -371,8 +367,8 @@ async def test_living_zone(hass: HomeAssistant, fake: FakeMDG) -> None:
     # Switching a member to Manual switches the zone, and the sensor follows.
     await hass.services.async_call(
         CLIMATE_DOMAIN,
-        SERVICE_SET_HVAC_MODE,
-        {ATTR_ENTITY_ID: "climate.living_room", ATTR_HVAC_MODE: HVACMode.HEAT},
+        "set_hvac_mode",
+        {ATTR_ENTITY_ID: "climate.living_room", "hvac_mode": HVACMode.HEAT},
         blocking=True,
     )
     await hass.async_block_till_done()
@@ -459,7 +455,7 @@ async def test_set_temperature(hass: HomeAssistant, fake: FakeMDG) -> None:
     await _setup(hass)
     await hass.services.async_call(
         CLIMATE_DOMAIN,
-        SERVICE_SET_TEMPERATURE,
+        "set_temperature",
         {ATTR_ENTITY_ID: "climate.living_room", ATTR_TEMPERATURE: 19.5},
         blocking=True,
     )
@@ -498,7 +494,7 @@ async def test_rapid_setpoint_presses(hass: HomeAssistant, fake: FakeMDG) -> Non
             hass.async_create_task(
                 hass.services.async_call(
                     CLIMATE_DOMAIN,
-                    SERVICE_SET_TEMPERATURE,
+                    "set_temperature",
                     {ATTR_ENTITY_ID: entity, ATTR_TEMPERATURE: temperature},
                     blocking=True,
                 )
@@ -531,7 +527,7 @@ async def test_rapid_at_home_temperature_presses(hass: HomeAssistant, fake: Fake
             hass.async_create_task(
                 hass.services.async_call(
                     NUMBER_DOMAIN,
-                    SERVICE_SET_VALUE,
+                    "set_value",
                     {ATTR_ENTITY_ID: entity, "value": value},
                     blocking=True,
                 )
@@ -560,7 +556,7 @@ async def test_stale_poll_keeps_new_setpoint(hass: HomeAssistant, fake: FakeMDG,
     entity = "climate.living_room"
     await hass.services.async_call(
         CLIMATE_DOMAIN,
-        SERVICE_SET_TEMPERATURE,
+        "set_temperature",
         {ATTR_ENTITY_ID: entity, ATTR_TEMPERATURE: 19.5},
         blocking=True,
     )
@@ -581,7 +577,7 @@ async def test_rejected_setpoint_shows_cc_value(hass: HomeAssistant, fake: FakeM
     with pytest.raises(HomeAssistantError, match="HTTP 400"):
         await hass.services.async_call(
             CLIMATE_DOMAIN,
-            SERVICE_SET_TEMPERATURE,
+            "set_temperature",
             {ATTR_ENTITY_ID: entity, ATTR_TEMPERATURE: 19.5},
             blocking=True,
         )
@@ -595,8 +591,8 @@ async def test_set_hvac_mode(hass: HomeAssistant, fake: FakeMDG) -> None:
     await _setup(hass)
     await hass.services.async_call(
         CLIMATE_DOMAIN,
-        SERVICE_SET_HVAC_MODE,
-        {ATTR_ENTITY_ID: "climate.living_room", ATTR_HVAC_MODE: HVACMode.HEAT},
+        "set_hvac_mode",
+        {ATTR_ENTITY_ID: "climate.living_room", "hvac_mode": HVACMode.HEAT},
         blocking=True,
     )
     # The living room is in the living zone, so the change goes to the zone.
@@ -613,7 +609,7 @@ async def test_room_mode_select(hass: HomeAssistant, fake: FakeMDG) -> None:
     await _setup(hass)
     entity = "select.bathroom_mode"
     await hass.services.async_call(
-        SELECT_DOMAIN, SERVICE_SELECT_OPTION, {ATTR_ENTITY_ID: entity, "option": "schedule"},
+        SELECT_DOMAIN, "select_option", {ATTR_ENTITY_ID: entity, "option": "schedule"},
         blocking=True,
     )  # fmt: skip
     assert ("PATCH", "/api/rooms/1", {"id": 1, "regulation": {"type": "Schedule"}}) in (
@@ -630,7 +626,7 @@ async def test_rejected_write_raises(hass: HomeAssistant, fake: FakeMDG) -> None
     with pytest.raises(HomeAssistantError, match="HTTP 400"):
         await hass.services.async_call(
             NUMBER_DOMAIN,
-            SERVICE_SET_VALUE,
+            "set_value",
             {ATTR_ENTITY_ID: "number.my_home_vacation_temperature", "value": 14},
             blocking=True,
         )
@@ -640,7 +636,7 @@ async def test_house_mode(hass: HomeAssistant, fake: FakeMDG) -> None:
     await _setup(hass)
     entity = "select.my_home_house_mode"
     await hass.services.async_call(
-        SELECT_DOMAIN, SERVICE_SELECT_OPTION, {ATTR_ENTITY_ID: entity, "option": "vacation"},
+        SELECT_DOMAIN, "select_option", {ATTR_ENTITY_ID: entity, "option": "vacation"},
         blocking=True,
     )  # fmt: skip
     assert ("PUT", "/api/modes/vacation", {"type": "Vacation", "state": "Active"}) in (
@@ -651,7 +647,7 @@ async def test_house_mode(hass: HomeAssistant, fake: FakeMDG) -> None:
 
     fake.requests.clear()
     await hass.services.async_call(
-        SELECT_DOMAIN, SERVICE_SELECT_OPTION, {ATTR_ENTITY_ID: entity, "option": "at_home"},
+        SELECT_DOMAIN, "select_option", {ATTR_ENTITY_ID: entity, "option": "at_home"},
         blocking=True,
     )  # fmt: skip
     writes = [r for r in fake.requests if r[0] != "GET"]
@@ -664,7 +660,7 @@ async def test_house_mode(hass: HomeAssistant, fake: FakeMDG) -> None:
 
     fake.requests.clear()
     await hass.services.async_call(
-        SELECT_DOMAIN, SERVICE_SELECT_OPTION, {ATTR_ENTITY_ID: entity, "option": "schedule"},
+        SELECT_DOMAIN, "select_option", {ATTR_ENTITY_ID: entity, "option": "schedule"},
         blocking=True,
     )  # fmt: skip
     writes = [r for r in fake.requests if r[0] != "GET"]
@@ -677,7 +673,7 @@ async def test_room_back_on_schedule_rejoins_at_home(hass: HomeAssistant, fake: 
     await _setup(hass)
     house = "select.my_home_house_mode"
     await hass.services.async_call(
-        SELECT_DOMAIN, SERVICE_SELECT_OPTION, {ATTR_ENTITY_ID: house, "option": "at_home"},
+        SELECT_DOMAIN, "select_option", {ATTR_ENTITY_ID: house, "option": "at_home"},
         blocking=True,
     )  # fmt: skip
     await hass.async_block_till_done()
@@ -685,8 +681,8 @@ async def test_room_back_on_schedule_rejoins_at_home(hass: HomeAssistant, fake: 
 
     # Manual takes the living zone out of the override on the CC ...
     await hass.services.async_call(
-        CLIMATE_DOMAIN, SERVICE_SET_HVAC_MODE,
-        {ATTR_ENTITY_ID: "climate.living_room", ATTR_HVAC_MODE: HVACMode.HEAT}, blocking=True,
+        CLIMATE_DOMAIN, "set_hvac_mode",
+        {ATTR_ENTITY_ID: "climate.living_room", "hvac_mode": HVACMode.HEAT}, blocking=True,
     )  # fmt: skip
     await hass.async_block_till_done()
     assert hass.states.get(house).state == "at_home"
@@ -695,8 +691,8 @@ async def test_room_back_on_schedule_rejoins_at_home(hass: HomeAssistant, fake: 
     # ... and Schedule puts it back.
     fake.requests.clear()
     await hass.services.async_call(
-        CLIMATE_DOMAIN, SERVICE_SET_HVAC_MODE,
-        {ATTR_ENTITY_ID: "climate.living_room", ATTR_HVAC_MODE: HVACMode.AUTO}, blocking=True,
+        CLIMATE_DOMAIN, "set_hvac_mode",
+        {ATTR_ENTITY_ID: "climate.living_room", "hvac_mode": HVACMode.AUTO}, blocking=True,
     )  # fmt: skip
     writes = [r for r in fake.requests if r[0] != "GET"]
     assert writes == [
@@ -711,7 +707,7 @@ async def test_room_back_on_schedule_rejoins_at_home(hass: HomeAssistant, fake: 
 async def test_schedule_without_at_home_sends_no_mode(hass: HomeAssistant, fake: FakeMDG) -> None:
     await _setup(hass)
     await hass.services.async_call(
-        SELECT_DOMAIN, SERVICE_SELECT_OPTION,
+        SELECT_DOMAIN, "select_option",
         {ATTR_ENTITY_ID: "select.bathroom_mode", "option": "schedule"}, blocking=True,
     )  # fmt: skip
     assert not [r for r in fake.requests if r[0] != "GET" and r[1].startswith("/api/modes")]
@@ -723,7 +719,7 @@ async def test_reselecting_at_home_covers_all_rooms(hass: HomeAssistant, fake: F
     house = "select.my_home_house_mode"
     assert hass.states.get(house).attributes["at_home_rooms"] == ["Bathroom"]
     await hass.services.async_call(
-        SELECT_DOMAIN, SERVICE_SELECT_OPTION, {ATTR_ENTITY_ID: house, "option": "at_home"},
+        SELECT_DOMAIN, "select_option", {ATTR_ENTITY_ID: house, "option": "at_home"},
         blocking=True,
     )  # fmt: skip
     writes = [r for r in fake.requests if r[0] != "GET"]
@@ -735,7 +731,7 @@ async def test_reselecting_at_home_covers_all_rooms(hass: HomeAssistant, fake: F
     # Already covering every room: nothing to send.
     fake.requests.clear()
     await hass.services.async_call(
-        SELECT_DOMAIN, SERVICE_SELECT_OPTION, {ATTR_ENTITY_ID: house, "option": "at_home"},
+        SELECT_DOMAIN, "select_option", {ATTR_ENTITY_ID: house, "option": "at_home"},
         blocking=True,
     )  # fmt: skip
     assert not [r for r in fake.requests if r[0] != "GET"]
@@ -750,7 +746,7 @@ def _add_living_room(fake: FakeMDG) -> None:
 
 async def _room_mode(hass: HomeAssistant, entity: str, option: str) -> None:
     await hass.services.async_call(
-        SELECT_DOMAIN, SERVICE_SELECT_OPTION, {ATTR_ENTITY_ID: entity, "option": option},
+        SELECT_DOMAIN, "select_option", {ATTR_ENTITY_ID: entity, "option": option},
         blocking=True,
     )  # fmt: skip
     await hass.async_block_till_done()
@@ -919,7 +915,7 @@ async def test_switch_and_numbers(hass: HomeAssistant, fake: FakeMDG) -> None:
 
     await hass.services.async_call(
         NUMBER_DOMAIN,
-        SERVICE_SET_VALUE,
+        "set_value",
         {ATTR_ENTITY_ID: "number.living_room_away_temperature", "value": 16.5},
         blocking=True,
     )
@@ -1042,7 +1038,7 @@ async def test_failed_mark_read_shows_alarm_again(hass: HomeAssistant, fake: Fak
 async def test_mark_alarms_read_button(hass: HomeAssistant, fake: FakeMDG) -> None:
     await _setup(hass)
     await hass.services.async_call(
-        BUTTON_DOMAIN, SERVICE_PRESS, {ATTR_ENTITY_ID: "button.my_home_mark_alarms_as_read"},
+        BUTTON_DOMAIN, "press", {ATTR_ENTITY_ID: "button.my_home_mark_alarms_as_read"},
         blocking=True,
     )  # fmt: skip
     await hass.async_block_till_done()
@@ -1052,7 +1048,7 @@ async def test_mark_alarms_read_button(hass: HomeAssistant, fake: FakeMDG) -> No
 
     # Nothing unread: nothing to send.
     await hass.services.async_call(
-        BUTTON_DOMAIN, SERVICE_PRESS, {ATTR_ENTITY_ID: "button.my_home_mark_alarms_as_read"},
+        BUTTON_DOMAIN, "press", {ATTR_ENTITY_ID: "button.my_home_mark_alarms_as_read"},
         blocking=True,
     )  # fmt: skip
     assert len(_alarm_writes(fake)) == 1
@@ -1167,7 +1163,7 @@ async def test_pause_for_a_while(hass: HomeAssistant, fake: FakeMDG, freezer) ->
     # Resuming is going back to the schedule.
     fake.requests.clear()
     await hass.services.async_call(
-        SELECT_DOMAIN, SERVICE_SELECT_OPTION, {ATTR_ENTITY_ID: house, "option": "schedule"},
+        SELECT_DOMAIN, "select_option", {ATTR_ENTITY_ID: house, "option": "schedule"},
         blocking=True,
     )  # fmt: skip
     assert _mode_writes(fake) == [
@@ -1183,7 +1179,7 @@ async def test_pause_until_resumed(hass: HomeAssistant, fake: FakeMDG) -> None:
     await _setup(hass)
     house = "select.my_home_house_mode"
     await hass.services.async_call(
-        SELECT_DOMAIN, SERVICE_SELECT_OPTION, {ATTR_ENTITY_ID: house, "option": "vacation"},
+        SELECT_DOMAIN, "select_option", {ATTR_ENTITY_ID: house, "option": "vacation"},
         blocking=True,
     )  # fmt: skip
     fake.requests.clear()
@@ -1204,7 +1200,7 @@ async def test_pause_replaces_at_home(hass: HomeAssistant, fake: FakeMDG) -> Non
     await _setup(hass)
     house = "select.my_home_house_mode"
     await hass.services.async_call(
-        SELECT_DOMAIN, SERVICE_SELECT_OPTION, {ATTR_ENTITY_ID: house, "option": "at_home"},
+        SELECT_DOMAIN, "select_option", {ATTR_ENTITY_ID: house, "option": "at_home"},
         blocking=True,
     )  # fmt: skip
     fake.requests.clear()
@@ -1238,7 +1234,7 @@ async def test_planned_pause(hass: HomeAssistant, fake: FakeMDG, freezer) -> Non
     await _setup(hass)
     house = "select.my_home_house_mode"
     await hass.services.async_call(
-        SELECT_DOMAIN, SERVICE_SELECT_OPTION, {ATTR_ENTITY_ID: house, "option": "vacation"},
+        SELECT_DOMAIN, "select_option", {ATTR_ENTITY_ID: house, "option": "vacation"},
         blocking=True,
     )  # fmt: skip
     fake.requests.clear()

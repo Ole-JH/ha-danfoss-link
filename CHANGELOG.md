@@ -4,6 +4,22 @@ Each release's GitHub release notes are taken from its section below. Add a
 `## <version>` section matching the version in `manifest.json` before the
 release PR to `main` is merged.
 
+## 0.5.2
+
+German translation, and ready for future Home Assistant versions.
+
+### New
+
+- **German translation.** If Home Assistant is set to German, setup, entity names, modes and actions now show in German. Alarm notifications and the schedule and pause & vacation cards are still in English for now. Thanks @treckertom.
+
+### Fixed
+
+- **Ready for upcoming Home Assistant versions.** Home Assistant 2026.12 started warning that the way the integration describes its devices will stop working in a later version. The integration now does it the new way, so it keeps working after that change. You won't notice any difference today. Thanks @kimdv (#21).
+
+### Upgrading
+
+Update in HACS and restart Home Assistant. Nothing else to do: your entities, dashboards and automations stay as they are.
+
 ## 0.5.1
 
 A fix for room temperature sensors that could go missing after a restart.

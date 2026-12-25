@@ -15,24 +15,31 @@ installs Home Assistant, its test package and the linters into `.venv`.
 To try an upcoming Home Assistant release, install its beta and run the tests again:
 
 ```bash
-HA_VERSION=2026.12.0b0 scripts/setup
+HA_VERSION=beta scripts/setup     # or min, latest, or an exact version like 2026.12.0b0
 scripts/test
 ```
+
+Every test fails if Home Assistant logs that the integration uses a deprecated API
+(`tests/conftest.py`). Home Assistant logs these, rather than raising Python warnings,
+about a year before the API stops working, so running the newest beta finds them early.
 
 ## Without the dev container
 
 ```bash
-HA_VERSION=2026.11.0 scripts/setup   # makes .venv; needs Python 3.14.2+ for HA 2026.11
+scripts/setup                 # makes .venv with the newest Home Assistant release
 source .venv/bin/activate
 scripts/test
 ```
 
-Home Assistant 2026.11 and newer publish their own test package, `pytest-homeassistant`.
-Older releases are tested with `pytest-homeassistant-custom-component` instead
-(`pip install -r requirements_test.txt`). The tests work with both: helpers are
-imported through `tests/common.py`. CI runs the suite on the oldest release `hacs.json`
-allows (2025.10.0), on the newest one `pytest-homeassistant-custom-component` supports,
-and on 2026.11.0.
+`HA_VERSION` picks another release: `min` (the oldest `hacs.json` allows), `latest`
+(the default), `beta`, or an exact version. `scripts/setup` picks the matching Python
+and test package: Home Assistant 2026.11 and newer publish their own,
+`pytest-homeassistant`; older releases use `pytest-homeassistant-custom-component`.
+The tests work with both: helpers are imported through `tests/common.py`.
+
+CI runs the suite on `min`, `latest` and `beta`, on every push and on Monday and
+Thursday mornings, so a new Home Assistant release or beta is tested within a day of
+coming out.
 
 The tests run the real client against `tests/fake_mdg.py`, a local fake of the relay
 and CC (including the CC's side of pairing) that uses OpenSSL on the server side.
