@@ -2,32 +2,32 @@
   "config": {
     "step": {
       "user": {
-        "title": "Mit Ihrer Danfoss Link CC verbinden",
-        "description": "Home Assistant verbindet sich über die Danfoss-Cloud, genau wie die Danfoss-Link-App. Wie möchten Sie die Einrichtung durchführen?",
+        "title": "Mit deiner Danfoss Link CC verbinden",
+        "description": "Home Assistant verbindet sich über die Danfoss-Cloud, genau wie die Danfoss-Link-App. Wie möchtest du die Einrichtung durchführen?",
         "menu_options": {
           "pair": "Mit dem Code der CC koppeln",
           "credentials": "Exportierte App-Zugangsdaten verwenden"
         }
       },
       "pair": {
-        "title": "Mit Ihrer Danfoss Link CC koppeln",
-        "description": "Starten Sie an der CC die Kopplung einer neuen App (wie bei der Kopplung Ihres Smartphones) und geben Sie den angezeigten Code ein. Home Assistant wird als eigene App gekoppelt, getrennt von der Danfoss-Link-App auf Ihrem Smartphone. Die CC muss mit dem Internet verbunden sein.",
+        "title": "Mit deiner Danfoss Link CC koppeln",
+        "description": "Starte an der CC die Kopplung einer neuen App (wie bei der Kopplung deines Smartphones) und gib den angezeigten Code ein. Home Assistant wird als eigene App gekoppelt, getrennt von der Danfoss-Link-App auf deinem Smartphone. Die CC muss mit dem Internet verbunden sein.",
         "data": {
           "code": "Kopplungscode",
           "alarm_notifications": "Alarmbenachrichtigungen"
         },
         "data_description": {
-          "code": "Der Code, der auf dem Display der CC angezeigt wird. Bindestriche und Leerzeichen werden ignoriert und können weggelassen werden.",
-          "alarm_notifications": "Zeigt jeden ungelesenen Alarm im Benachrichtigungsbereich an. Wird eine Benachrichtigung verworfen, wird der Alarm als gelesen markiert. Sie können dies später unter „Konfigurieren“ ändern."
+          "code": "Der Code, der auf dem Display der CC angezeigt wird. Bindestriche und Leerzeichen werden ignoriert.",
+          "alarm_notifications": "Zeigt jeden ungelesenen Alarm im Benachrichtigungsbereich an. Wird eine Benachrichtigung verworfen, wird der Alarm als gelesen markiert. Du kannst dies später unter „Konfigurieren“ ändern."
         }
       },
       "verify": {
         "title": "Gekoppelt, aber noch keine Verbindung möglich",
-        "description": "Home Assistant ist jetzt mit der CC gekoppelt, aber die erste Verbindung ist fehlgeschlagen. Senden Sie das Formular erneut ab, um es noch einmal zu versuchen; einen neuen Code benötigen Sie nicht."
+        "description": "Home Assistant ist jetzt mit der CC gekoppelt, aber die erste Verbindung ist fehlgeschlagen. Sende das Formular erneut ab, um es noch einmal zu versuchen; einen neuen Code brauchst du nicht."
       },
       "credentials": {
         "title": "Exportierte App-Zugangsdaten verwenden",
-        "description": "Home Assistant verbindet sich genau wie die Danfoss-Link-App und benötigt daher die Identität der App. Exportieren Sie sie einmalig aus einer gekoppelten Android-App (siehe README) und fügen Sie die Dateien hier ein. Sie können auch einen Pfad zur Datei angeben, relativ zu Ihrem Home-Assistant-Konfigurationsordner. Schließen Sie die Danfoss-Link-App, solange Home Assistant verbunden ist.",
+        "description": "Home Assistant verbindet sich genau wie die Danfoss-Link-App und benötigt daher die Identität der App. Exportiere sie einmalig aus einer gekoppelten Android-App (siehe README) und füge die Dateien hier ein. Du kannst auch einen Pfad zur Datei angeben, relativ zu deinem Home-Assistant-Konfigurationsordner. Schließe die Danfoss-Link-App, solange Home Assistant verbunden ist.",
         "data": {
           "cert_pem": "App-Zertifikat (app_cert.pem)",
           "key_pem": "Privater Schlüssel der App (app_key.pem)",
@@ -38,12 +38,12 @@
           "cert_pem": "Beginnt mit -----BEGIN CERTIFICATE-----",
           "key_pem": "Beginnt mit -----BEGIN PRIVATE KEY----- oder -----BEGIN EC PRIVATE KEY-----",
           "peer_id": "20 Bytes Hex aus dem Ordner „pairings“ der App, z. B. e7:af:e3:77:...",
-          "alarm_notifications": "Zeigt jeden ungelesenen Alarm im Benachrichtigungsbereich an. Wird eine Benachrichtigung verworfen, wird der Alarm als gelesen markiert. Sie können dies später unter „Konfigurieren“ ändern."
+          "alarm_notifications": "Zeigt jeden ungelesenen Alarm im Benachrichtigungsbereich an. Wird eine Benachrichtigung verworfen, wird der Alarm als gelesen markiert. Du kannst dies später unter „Konfigurieren“ ändern."
         }
       },
       "reconfigure": {
         "title": "Danfoss-Link-Zugangsdaten aktualisieren",
-        "description": "Fügen Sie neu exportierte Zugangsdaten ein, zum Beispiel nach einer erneuten Kopplung der App.",
+        "description": "Füge neu exportierte Zugangsdaten ein, zum Beispiel nach einer erneuten Kopplung der App.",
         "data": {
           "cert_pem": "App-Zertifikat (app_cert.pem)",
           "key_pem": "Privater Schlüssel der App (app_key.pem)",
@@ -53,14 +53,14 @@
     },
     "error": {
       "invalid_credentials": "Das Zertifikat, der private Schlüssel oder die Peer-ID konnte nicht gelesen werden, oder der Schlüssel gehört nicht zum Zertifikat.",
-      "cc_offline": "Die Danfoss-Cloud hat die Zugangsdaten akzeptiert, aber Ihre CC ist nicht online oder kennt diese App nicht. Prüfen Sie, ob die CC mit dem Internet verbunden ist und ob die Peer-ID stimmt.",
-      "cannot_connect": "Verbindung über die Danfoss-Cloud nicht möglich. Stellen Sie sicher, dass die Danfoss-Link-App, die diese Zugangsdaten verwendet, geschlossen ist, und versuchen Sie es erneut.",
-      "unknown": "Unerwarteter Fehler, Details finden Sie im Protokoll.",
-      "invalid_code": "Das ist kein Kopplungscode. Geben Sie den Code genau so ein, wie ihn die CC anzeigt.",
+      "cc_offline": "Die Danfoss-Cloud hat die Zugangsdaten akzeptiert, aber deine CC ist nicht online oder kennt diese App nicht. Prüfe, ob die CC mit dem Internet verbunden ist und ob die Peer-ID stimmt.",
+      "cannot_connect": "Verbindung über die Danfoss-Cloud nicht möglich. Stelle sicher, dass die Danfoss-Link-App, die diese Zugangsdaten verwendet, geschlossen ist, und versuche es erneut.",
+      "unknown": "Unerwarteter Fehler, weitere Informationen in den Protokollen.",
+      "invalid_code": "Das ist kein Kopplungscode. Gib den Code genau so ein, wie ihn die CC anzeigt.",
       "lan_code": "Codes, die mit 0000 beginnen, dienen der Kopplung im lokalen Netzwerk, was diese Integration noch nicht unterstützt. Es funktionieren nur Codes für die Kopplung über die Danfoss-Cloud.",
-      "wrong_code": "Die CC hat den Code abgelehnt. Prüfen Sie ihn und versuchen Sie es erneut, oder starten Sie die Kopplung an der CC neu.",
-      "code_expired": "Keine CC wartet auf diesen Code. Er ist möglicherweise abgelaufen oder falsch eingegeben worden; starten Sie die Kopplung an der CC neu und geben Sie den neuen Code ein.",
-      "pairing_timeout": "Die CC hat während der Kopplung nicht mehr geantwortet. Prüfen Sie, ob sie online ist, und versuchen Sie es mit einem neuen Code erneut."
+      "wrong_code": "Die CC hat den Code abgelehnt. Prüfe ihn und versuche es erneut, oder starte die Kopplung an der CC neu.",
+      "code_expired": "Keine CC wartet auf diesen Code. Er ist möglicherweise abgelaufen oder falsch eingegeben worden; starte die Kopplung an der CC neu und gib den neuen Code ein.",
+      "pairing_timeout": "Die CC hat während der Kopplung nicht mehr geantwortet. Prüfe, ob sie online ist, und versuche es mit einem neuen Code erneut."
     },
     "abort": {
       "already_configured": "Diese CC ist bereits konfiguriert.",
@@ -72,7 +72,7 @@
     "step": {
       "init": {
         "data": {
-          "scan_interval": "Abfrageintervall",
+          "scan_interval": "Aktualisierungsintervall",
           "alarm_notifications": "Alarmbenachrichtigungen"
         },
         "data_description": {
@@ -108,7 +108,7 @@
     },
     "select": {
       "house_mode": {
-        "name": "Haus-Betriebsart",
+        "name": "Hausmodus",
         "state": {
           "schedule": "Zeitplan",
           "at_home": "Zu Hause",
@@ -186,11 +186,11 @@
   "services": {
     "plan_vacation": {
       "name": "Urlaub planen",
-      "description": "Plant einen Urlaub auf der CC. Die Urlaubstemperatur gilt von Beginn (erster Tag) bis Ende (letzter Tag), danach folgt die CC wieder ihrem Wochenzeitplan. Ein neuer Plan ersetzt den vorherigen.",
+      "description": "Plant einen Urlaub auf der CC. Die Urlaubstemperatur gilt vom Beginn bis zum Ende, danach folgt die CC wieder ihrem Wochenzeitplan. Ein neuer Plan ersetzt den vorherigen.",
       "fields": {
         "config_entry_id": {
           "name": "CC",
-          "description": "Welche CC. Kann weggelassen werden, wenn Sie nur eine haben."
+          "description": "Welche CC. Kann weggelassen werden, wenn du nur eine hast."
         },
         "start": {
           "name": "Beginn",
@@ -198,7 +198,7 @@
         },
         "end": {
           "name": "Ende",
-          "description": "Wann der Urlaub endet und Sie wieder zu Hause sind."
+          "description": "Wann der Urlaub endet und du wieder zu Hause bist."
         }
       }
     },
@@ -208,13 +208,13 @@
       "fields": {
         "config_entry_id": {
           "name": "CC",
-          "description": "Welche CC. Kann weggelassen werden, wenn Sie nur eine haben."
+          "description": "Welche CC. Kann weggelassen werden, wenn du nur eine hast."
         }
       }
     },
     "set_schedule": {
       "name": "Zeitplan festlegen",
-      "description": "Ersetzt den Wochenzeitplan an den gewählten Tagen: zu Hause in den angegebenen Zeiträumen, abwesend (Absenkung) im Rest des Tages. Ein Raum in der Wohnzone ändert den Zeitplan aller Räume der Zone.",
+      "description": "Ersetzt den Wochenzeitplan an den gewählten Tagen: zu Hause in den angegebenen Zeiträumen, abwesend (Absenkung) für den Rest des Tages. Ein Raum in der Wohnzone ändert den Zeitplan aller Räume der Zone.",
       "fields": {
         "days": {
           "name": "Tage",
@@ -222,13 +222,13 @@
         },
         "at_home": {
           "name": "Zeiträume zu Hause",
-          "description": "Zeiträume im Format HH:MM-HH:MM in 15-Minuten-Schritten, z. B. 06:00-08:00. Verwenden Sie 24:00 für Mitternacht am Ende des Tages. Leer lassen für ganztägig abwesend."
+          "description": "Zeiträume im Format HH:MM-HH:MM in 15-Minuten-Schritten, z. B. 06:00-08:00. Verwende 24:00 für Mitternacht am Ende des Tages. Leer lassen, um den ganzen Tag abwesend zu sein."
         }
       }
     },
     "pause": {
       "name": "Heizung pausieren",
-      "description": "Pausiert die Heizung auf der CC: Jeder Raum, auch die im manuellen Modus, hält die Pausentemperatur bis zum Endzeitpunkt oder bis Sie einen anderen Hausmodus wählen. Geben Sie einen Beginn an, um die Pause für später zu planen; Home Assistant startet sie dann. Geben Sie eine Dauer oder ein Ende an, oder keines von beiden, um bis zur Fortsetzung zu pausieren. Erneutes Pausieren während einer Pause verschiebt den Endzeitpunkt.",
+      "description": "Pausiert die Heizung auf der CC: Jeder Raum, auch die im manuellen Modus, hält die Pausentemperatur bis zum Endzeitpunkt oder bis du einen anderen Hausmodus wählst. Gib einen Beginn an, um die Pause für später zu planen; Home Assistant startet sie dann. Gib eine Dauer oder ein Ende an, oder keines von beiden, um bis zur Fortsetzung zu pausieren. Erneutes Pausieren während einer Pause verschiebt den Endzeitpunkt.",
       "fields": {
         "start": {
           "name": "Beginn",
@@ -257,19 +257,19 @@
       "message": "Der Urlaub muss in der Zukunft enden."
     },
     "choose_config_entry": {
-      "message": "Sie haben mehr als eine CC. Wählen Sie eine aus."
+      "message": "Du hast mehr als eine CC. Wähle eine aus."
     },
     "not_loaded": {
       "message": "Die Danfoss Link CC ist nicht geladen."
     },
     "invalid_period": {
-      "message": "„{period}“ ist kein gültiger Zeitraum. Verwenden Sie HH:MM-HH:MM in 15-Minuten-Schritten, z. B. 06:00-08:00."
+      "message": "„{period}“ ist kein gültiger Zeitraum. Verwende HH:MM-HH:MM in 15-Minuten-Schritten, z. B. 06:00-08:00."
     },
     "no_pause": {
       "message": "Diese CC hat keinen Pausenmodus."
     },
     "not_house_mode": {
-      "message": "Wählen Sie die Danfoss-Link-Hausmodus-Entität."
+      "message": "Wähle die Hausmodus-Entität von Danfoss Link."
     },
     "pause_end_in_past": {
       "message": "Die Pause muss in der Zukunft enden."
