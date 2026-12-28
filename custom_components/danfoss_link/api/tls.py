@@ -28,7 +28,7 @@ from asn1crypto import x509 as asn1_x509
 from cryptography.hazmat.primitives.asymmetric import ec, x25519
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from ecdsa import BRAINPOOLP320r1, SigningKey, VerifyingKey
+from ecdsa import ECDH, BRAINPOOLP320r1, MalformedPointError, SigningKey, VerifyingKey
 from ecdsa.util import sigdecode_der, sigencode_der
 
 from .credentials import _curve_from_params
@@ -67,10 +67,10 @@ _BRAINPOOL320_POINT_LEN = 1 + 2 * 40
 
 def _brainpool320_ecdh(server_point: bytes) -> tuple[bytes, bytes]:
     """ECDH on brainpoolP320r1; returns (shared x-coordinate, our uncompressed point)."""
-    peer = VerifyingKey.from_string(server_point, curve=BRAINPOOLP320r1).pubkey.point
-    ours = SigningKey.generate(curve=BRAINPOOLP320r1)
-    shared = peer * ours.privkey.secret_multiplier
-    return shared.x().to_bytes(40, "big"), ours.verifying_key.to_string("uncompressed")
+    exchange = ECDH(curve=BRAINPOOLP320r1)
+    exchange.load_received_public_key_bytes(server_point)
+    ours = exchange.generate_private_key()
+    return exchange.generate_sharedsecret_bytes(), ours.to_string("uncompressed")
 
 
 _SIG_HASHES = {2: "sha1", 3: "sha224", 4: "sha256", 5: "sha384", 6: "sha512"}
@@ -428,7 +428,7 @@ class TLSClient:
                 Encoding.X962, PublicFormat.UncompressedPoint
             )
             return ec_private.exchange(ec.ECDH(), ec_peer), ours
-        except ValueError as err:
+        except (ValueError, MalformedPointError) as err:
             raise ProtocolError(f"Invalid ECDHE public key from server: {err}") from err
 
     # --------------------------------------------------------- record layer
