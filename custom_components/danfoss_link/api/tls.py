@@ -42,6 +42,7 @@ from tlslite.constants import (
 from tlslite.defragmenter import Defragmenter
 from tlslite.errors import BaseTLSException, TLSAbruptCloseError, TLSBadRecordMAC
 from tlslite.handshakehashes import HandshakeHashes
+from tlslite.mathtls import calc_key
 from tlslite.messagesocket import MessageSocket
 from tlslite.utils.codec import Parser
 
@@ -456,6 +457,10 @@ class TLSClient:
             pos += 3
             self.server_certs.append(body[pos : pos + length])
             pos += length
+
+    def _finished(self, master: bytes, label: bytes) -> bytes:
+        verify = calc_key(_TLS12, master, self.cipher, label, self._transcript, output_length=12)
+        return bytes(msg.Finished(_TLS12).create(verify).write())
 
     def _server_flight(self) -> tuple[msg.ServerHello, msg.ServerKeyExchange, bool]:
         kind, parser = self._read_handshake()

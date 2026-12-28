@@ -31,6 +31,18 @@ def test_client_hello(profile: str, digest: str) -> None:
     assert hashlib.sha256(client._client_hello(bytes(32))).hexdigest() == digest
 
 
+@pytest.mark.parametrize(
+    ("cipher", "expected"),
+    [(0xC02B, "a03e091a5f5ddb43b665cef2"), (0xC02C, "29f25af679e214bb89395132")],
+)
+def test_finished(cipher: int, expected: str) -> None:
+    """OpenSSL TLS1-PRF with 'client finished' followed by the suite's transcript hash."""
+    client = tls.TLSClient(Mock(), b"", Mock())
+    client.cipher = cipher
+    client._transcript.update(b"transcript")
+    assert client._finished(b"secret", b"client finished") == bytes.fromhex("1400000c" + expected)
+
+
 def test_handshake_spans_records_and_preserves_surplus() -> None:
     sock = Mock()
     # The router already consumed part of a TLS header. The second record
