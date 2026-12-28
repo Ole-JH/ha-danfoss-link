@@ -1,10 +1,8 @@
 """A small TLS 1.2 client (ECDHE-ECDSA with AES-GCM) for the Danfoss MDG network.
 
-Why not `ssl`? The MDG servers, the CC and the app identity all use
-brainpoolP320r1 certificates with explicit curve parameters, which OpenSSL
-refuses, and the CC only accepts a ClientHello shaped like the one sent by
-the app's bundled LibreSSL. Key exchange and bulk encryption use standard
-primitives from `cryptography`; brainpool signatures use `ecdsa`.
+The relay signs with brainpoolP320r1 even when it negotiates P-256 ECDHE.
+OpenSSL rejects that TLS signing curve. The routed CC also needs the app's
+ClientHello and nonstandard group 29. See docs/tls.md for the library boundary.
 
 The handshake logic is derived from the MIT-licensed client in
 https://github.com/dfhdsrfjgdf/ha-danfoss-link (see NOTICE).
@@ -18,11 +16,9 @@ active man-in-the-middle presenting its own certificate.
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import hmac
 import os
 import socket
-import struct
 
 from asn1crypto import x509 as asn1_x509
 from cryptography.exceptions import InvalidTag
@@ -33,10 +29,12 @@ from ecdsa import ECDH, BRAINPOOLP320r1, MalformedPointError, SigningKey, Verify
 from ecdsa.util import sigdecode_der, sigencode_der
 from tlslite import extensions as ext, messages as msg
 from tlslite.constants import (
+    CertificateType,
     CipherSuite,
     ContentType,
     ExtensionType,
     HandshakeType,
+    HashAlgorithm,
     SignatureAlgorithm,
 )
 from tlslite.defragmenter import Defragmenter
@@ -45,26 +43,12 @@ from tlslite.handshakehashes import HandshakeHashes
 from tlslite.mathtls import calc_key
 from tlslite.messagesocket import MessageSocket
 from tlslite.utils.codec import Parser
+from tlslite.x509 import X509
+from tlslite.x509certchain import X509CertChain
 
 from .credentials import _curve_from_params
 from .errors import CannotConnect, ProtocolError
 
-CT_CHANGE_CIPHER_SPEC = 20
-CT_ALERT = 21
-CT_HANDSHAKE = 22
-CT_APPLICATION_DATA = 23
-
-HS_CLIENT_HELLO = 1
-HS_SERVER_HELLO = 2
-HS_CERTIFICATE = 11
-HS_SERVER_KEY_EXCHANGE = 12
-HS_CERTIFICATE_REQUEST = 13
-HS_SERVER_HELLO_DONE = 14
-HS_CERTIFICATE_VERIFY = 15
-HS_CLIENT_KEY_EXCHANGE = 16
-HS_FINISHED = 20
-
-TLS_ECDHE_ECDSA_AES128_GCM_SHA256 = 0xC02B
 # Some tlslite parsers assert field constraints or look up identifiers in tables.
 _DECODE_ERRORS = (SyntaxError, BaseTLSException, AssertionError, ValueError, LookupError)
 _TLS12 = (3, 3)
@@ -72,10 +56,6 @@ TLS_ECDHE_ECDSA_AES256_GCM_SHA384 = CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_GCM
 _KEY_LENGTHS = {
     TLS_ECDHE_ECDSA_AES256_GCM_SHA384: 32,
     CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256: 16,
-}
-_CIPHERS = {
-    TLS_ECDHE_ECDSA_AES128_GCM_SHA256: (16, "sha256"),
-    TLS_ECDHE_ECDSA_AES256_GCM_SHA384: (32, "sha384"),
 }
 
 _ECDHE_GROUPS: dict[int, ec.EllipticCurve | None] = {
@@ -95,19 +75,7 @@ def _brainpool320_ecdh(server_point: bytes) -> tuple[bytes, bytes]:
     return exchange.generate_sharedsecret_bytes(), ours.to_string("uncompressed")
 
 
-_SIG_HASHES = {2: "sha1", 3: "sha224", 4: "sha256", 5: "sha384", 6: "sha512"}
-
-EXT_SERVER_NAME = 0x0000
-EXT_SUPPORTED_GROUPS = 0x000A
-EXT_EC_POINT_FORMATS = 0x000B
-EXT_SIGNATURE_ALGORITHMS = 0x000D
-EXT_HEARTBEAT = 0x000F
-EXT_PADDING = 0x0015
-EXT_EXTENDED_MASTER_SECRET = 0x0017
-EXT_SIGNATURE_ALGORITHMS_CERT = 0x0032
-EXT_RENEGOTIATION_INFO = 0xFF01
-
-# The exact ClientHello offer of the Danfoss Link app (LibreSSL). The CC
+# The exact ClientHello offer of the Danfoss Link app (patched OpenSSL). The CC
 # rejects other shapes with a handshake_failure alert.
 _APP_CIPHERS = [
     0xC030, 0xC02C, 0xC028, 0xC024, 0xC014, 0xC00A, 0x00A5, 0x00A3, 0x00A1,
@@ -128,46 +96,6 @@ _SIGALGS = [(4, 3), (5, 3), (6, 3), (4, 1), (5, 1), (6, 1)]
 
 PROFILE_CONTROL = "control"
 PROFILE_APP = "app"
-
-
-def _u8(v: int) -> bytes:
-    return bytes([v])
-
-
-def _u16(v: int) -> bytes:
-    return struct.pack(">H", v)
-
-
-def _u24(v: int) -> bytes:
-    return struct.pack(">I", v)[1:]
-
-
-def _vec8(b: bytes) -> bytes:
-    return _u8(len(b)) + b
-
-
-def _vec16(b: bytes) -> bytes:
-    return _u16(len(b)) + b
-
-
-def _vec24(b: bytes) -> bytes:
-    return _u24(len(b)) + b
-
-
-def _handshake_msg(msg_type: int, body: bytes) -> bytes:
-    return _u8(msg_type) + _vec24(body)
-
-
-def prf(secret: bytes, label: bytes, seed: bytes, length: int, hash_name: str) -> bytes:
-    """TLS 1.2 PRF (RFC 5246 section 5)."""
-    digest = getattr(hashlib, hash_name)
-    seed = label + seed
-    out = b""
-    a = seed
-    while len(out) < length:
-        a = hmac.new(secret, a, digest).digest()
-        out += hmac.new(secret, a + seed, digest).digest()
-    return out[:length]
 
 
 class _AESGCM:
@@ -244,17 +172,9 @@ class TLSClient:
         self._transport = _Transport(sock, initial_data)
         self._messages = Defragmenter()
         self._messages.add_dynamic_size(ContentType.handshake, 1, 3)
-        self._rbuf = initial_data  # bytes already read off the socket by the caller
-        self._hs_buf = b""
         self._transcript = HandshakeHashes()
-        self._hash_name = "sha256"
-        self._client_key = self._server_key = b""
-        self._client_iv = self._server_iv = b""
-        self._client_seq = self._server_seq = 0
         self._records = _Records(self._transport, self._messages)
         self._records.version = _TLS12
-        # The legacy handshake still passes sealed records including nonce and tag.
-        self._records.recordSize = self._records.recv_record_limit = 16384 + 24
         self._established = False
         self.server_certs: list[bytes] = []
         self.cipher: int | None = None
@@ -277,8 +197,6 @@ class TLSClient:
     def _send_record(
         self, content_type: int, fragment: bytes, version: tuple[int, int] = _TLS12
     ) -> None:
-        if isinstance(version, int):
-            version = divmod(version, 256)
         self._records.version = version
         self._records.sendMessageBlocking(msg.Message(content_type, bytearray(fragment)))
         self._records.version = _TLS12
@@ -288,22 +206,6 @@ class TLSClient:
         return bool(self._transport.buffer)
 
     # ------------------------------------------------------------ handshake
-
-    def _read_legacy_handshake(self) -> tuple[int, bytes]:
-        buf, self._hs_buf = self._hs_buf, b""
-        while len(buf) < 4 or len(buf) < 4 + int.from_bytes(buf[1:4], "big"):
-            content_type, fragment = self._read_record()
-            if content_type == CT_ALERT:
-                raise ProtocolError(f"TLS alert during handshake: {fragment.hex()}")
-            if content_type != CT_HANDSHAKE:
-                raise ProtocolError(f"Expected handshake record, got type {content_type}")
-            buf += fragment
-        length = int.from_bytes(buf[1:4], "big")
-        message = buf[: 4 + length]
-        # A peer may pack several handshake messages into one record.
-        self._hs_buf = buf[4 + length :]
-        self._transcript += message
-        return message[0], message[4:]
 
     def _read_handshake(self) -> tuple[int, Parser]:
         while (item := self._messages.get_message()) is None:
@@ -347,116 +249,89 @@ class TLSClient:
         )
 
     def handshake(self) -> None:
-        self._transcript = b""
         client_random = os.urandom(32)
         hello = self._client_hello(client_random)
-        self._transcript += hello
-        self._send_record(CT_HANDSHAKE, hello, 0x0301 if self._profile == PROFILE_APP else 0x0303)
+        self._transcript.update(hello)
+        self._send_record(
+            ContentType.handshake, hello, (3, 1) if self._profile == PROFILE_APP else _TLS12
+        )
 
-        server_random = b""
-        ske = None
-        cert_requested = False
-        ems = False
-        while True:
-            msg_type, body = self._read_legacy_handshake()
-            if msg_type == HS_SERVER_HELLO:
-                server_random, ems = self._parse_server_hello(body)
-            elif msg_type == HS_CERTIFICATE:
-                self._parse_certificates(body)
-            elif msg_type == HS_SERVER_KEY_EXCHANGE:
-                ske = body
-            elif msg_type == HS_CERTIFICATE_REQUEST:
-                cert_requested = True
-            elif msg_type == HS_SERVER_HELLO_DONE:
-                break
-        if not server_random or ske is None or not self.server_certs:
-            raise ProtocolError("Incomplete TLS server handshake")
+        try:
+            server, ske, cert_requested = self._server_flight()
+            ems = server.getExtension(ExtensionType.extended_master_secret) is not None
+        except _DECODE_ERRORS as err:
+            raise ProtocolError("Malformed TLS server handshake") from err
 
-        server_point = self._verify_legacy_server_key_exchange(client_random, server_random, ske)
-        premaster, our_point = self._ecdhe(server_point)
+        self.cipher = server.cipher_suite
+        self.group = ske.named_curve
+        self._verify_server_key_exchange(client_random, server.random, ske)
+        premaster, our_point = self._ecdhe(bytes(ske.ecdh_Ys))
 
-        flight = b""
+        flight = bytearray()
         if cert_requested:
-            flight += _handshake_msg(HS_CERTIFICATE, _vec24(_vec24(self._cert_der)))
-        flight += _handshake_msg(HS_CLIENT_KEY_EXCHANGE, _vec8(our_point))
-
-        if ems:
-            session_hash = getattr(hashlib, self._hash_name)(self._transcript + flight).digest()
-            master = prf(premaster, b"extended master secret", session_hash, 48, self._hash_name)
-        else:
-            master = prf(
-                premaster, b"master secret", client_random + server_random, 48, self._hash_name
+            cert = X509()
+            try:
+                cert.parseBinary(self._cert_der)
+            except _DECODE_ERRORS as err:
+                raise ProtocolError("Cannot encode client certificate") from err
+            flight += (
+                msg.Certificate(CertificateType.x509, _TLS12).create(X509CertChain([cert])).write()
             )
-        key_len, _ = _CIPHERS[self.cipher]  # type: ignore[index]
-        block = prf(
-            master, b"key expansion", server_random + client_random,
-            2 * (key_len + 4), self._hash_name,
-        )  # fmt: skip
-        self._client_key = block[:key_len]
-        self._server_key = block[key_len : 2 * key_len]
-        self._client_iv = block[2 * key_len : 2 * key_len + 4]
-        self._server_iv = block[2 * key_len + 4 : 2 * key_len + 8]
+        flight += msg.ClientKeyExchange(self.cipher, _TLS12).createECDH(our_point).write()
+        # EMS and CertificateVerify cover the transcript through ClientKeyExchange.
+        self._transcript.update(flight)
+
+        master = calc_key(
+            _TLS12,
+            premaster,
+            self.cipher,
+            b"extended master secret" if ems else b"master secret",
+            self._transcript,
+            client_random,
+            server.random,
+            48,
+        )
+        # No fallback implementations if tlslite changes its cipher factory.
+        self._records.calcPendingStates(self.cipher, master, client_random, server.random, [])
 
         if cert_requested:
-            digest = hashlib.sha256(self._transcript + flight).digest()
-            signature = self._signing_key.sign_digest(digest, sigencode=sigencode_der)
-            flight += _handshake_msg(HS_CERTIFICATE_VERIFY, _u16(0x0403) + _vec16(signature))
+            signature = self._signing_key.sign_digest(
+                self._transcript.digest("sha256"), sigencode=sigencode_der
+            )
+            # In TLS 1.2 the pair specifies SHA-256 and ECDSA regardless of curve.
+            proof = (
+                msg.CertificateVerify(_TLS12)
+                .create(signature, (HashAlgorithm.sha256, SignatureAlgorithm.ecdsa))
+                .write()
+            )
+            self._transcript.update(proof)
+            flight += proof
 
-        self._transcript += flight
-        self._send_record(CT_HANDSHAKE, flight)
-        self._send_record(CT_CHANGE_CIPHER_SPEC, b"\x01")
-        verify = prf(master, b"client finished", self._transcript_hash(), 12, self._hash_name)
-        finished = _handshake_msg(HS_FINISHED, verify)
-        self._send_encrypted(CT_HANDSHAKE, finished)
-        self._transcript += finished
+        self._send_record(ContentType.handshake, flight)
+        self._send_record(ContentType.change_cipher_spec, msg.ChangeCipherSpec().create().write())
+        finished = self._finished(master, b"client finished")
+        self._records.changeWriteState()
+        self._send_record(ContentType.handshake, finished)
+        self._transcript.update(finished)
 
-        while True:
+        if self._read_record() != (ContentType.change_cipher_spec, b"\x01"):
+            raise ProtocolError("Expected server ChangeCipherSpec")
+        self._records.changeReadState()
+        expected = self._finished(master, b"server finished")
+        received = bytearray()
+        while len(received) < len(expected):
             content_type, fragment = self._read_record()
-            if content_type == CT_CHANGE_CIPHER_SPEC:
-                break
-            if content_type == CT_ALERT:
-                raise ProtocolError(f"TLS alert before ChangeCipherSpec: {fragment.hex()}")
-        expected = prf(master, b"server finished", self._transcript_hash(), 12, self._hash_name)
-        content_type, plaintext = self._read_encrypted()
-        if (
-            content_type != CT_HANDSHAKE
-            or plaintext[:1] != bytes([HS_FINISHED])
-            or not hmac.compare_digest(plaintext[4:16], expected)
-        ):
+            if content_type != ContentType.handshake or not fragment:
+                raise ProtocolError("TLS server Finished did not verify")
+            # TLS 1.2 Finished has a fixed size. Ignore coalesced post-handshake
+            # messages, just as recv() ignores them in separate records.
+            received.extend(fragment[: len(expected) - len(received)])
+            header_length = min(4, len(received))
+            if received[:header_length] != expected[:header_length]:
+                raise ProtocolError("TLS server Finished did not verify")
+        if not hmac.compare_digest(received, expected):
             raise ProtocolError("TLS server Finished did not verify")
-
-    def _transcript_hash(self) -> bytes:
-        return getattr(hashlib, self._hash_name)(self._transcript).digest()
-
-    def _parse_server_hello(self, body: bytes) -> tuple[bytes, bool]:
-        if body[:2] != b"\x03\x03":
-            raise ProtocolError(f"Server chose TLS version {body[:2].hex()}")
-        server_random = body[2:34]
-        pos = 35 + body[34]
-        self.cipher = struct.unpack_from(">H", body, pos)[0]
-        if self.cipher not in _CIPHERS:
-            raise ProtocolError(f"Server chose unsupported cipher 0x{self.cipher:04X}")
-        self._hash_name = _CIPHERS[self.cipher][1]
-        pos += 3
-        ems = False
-        if pos + 2 <= len(body):
-            end = pos + 2 + struct.unpack_from(">H", body, pos)[0]
-            pos += 2
-            while pos + 4 <= end:
-                ext_type, ext_len = struct.unpack_from(">HH", body, pos)
-                if ext_type == EXT_EXTENDED_MASTER_SECRET:
-                    ems = True
-                pos += 4 + ext_len
-        return server_random, ems
-
-    def _parse_certificates(self, body: bytes) -> None:
-        total = int.from_bytes(body[:3], "big")
-        pos = 3
-        while pos < 3 + total:
-            length = int.from_bytes(body[pos : pos + 3], "big")
-            pos += 3
-            self.server_certs.append(body[pos : pos + length])
-            pos += length
+        self._established = True
 
     def _finished(self, master: bytes, label: bytes) -> bytes:
         verify = calc_key(_TLS12, master, self.cipher, label, self._transcript, output_length=12)
@@ -507,38 +382,6 @@ class TLSClient:
             raise ProtocolError("Unexpected handshake data after ServerHelloDone")
         return server, ske, cert_requested
 
-    def _verify_legacy_server_key_exchange(
-        self, client_random: bytes, server_random: bytes, ske: bytes
-    ) -> bytes:
-        """Check the ServerKeyExchange signature and return the server's ECDHE point."""
-        if ske[0] != 3:
-            raise ProtocolError("ServerKeyExchange does not use a named curve")
-        self.group = struct.unpack_from(">H", ske, 1)[0]
-        point_len = ske[3]
-        params = ske[: 4 + point_len]
-        server_point = ske[4 : 4 + point_len]
-        sig_alg, sig_len = struct.unpack_from(">HH", ske, 4 + point_len)
-        signature = ske[8 + point_len : 8 + point_len + sig_len]
-        if sig_alg & 0xFF != 3 or (sig_alg >> 8) not in _SIG_HASHES:
-            raise ProtocolError(f"Unsupported ServerKeyExchange signature 0x{sig_alg:04X}")
-
-        try:
-            key_info = asn1_x509.Certificate.load(self.server_certs[0]).public_key
-            curve = _curve_from_params(key_info["algorithm"]["parameters"])
-            verifying_key = VerifyingKey.from_string(key_info["public_key"].native, curve=curve)
-        except Exception as err:
-            raise ProtocolError(f"Cannot use the server certificate key: {err}") from err
-        digest = getattr(hashlib, _SIG_HASHES[sig_alg >> 8])(
-            client_random + server_random + params
-        ).digest()
-        try:
-            verifying_key.verify_digest(
-                signature, digest, sigdecode=sigdecode_der, allow_truncate=True
-            )
-        except Exception as err:
-            raise ProtocolError("ServerKeyExchange signature is invalid") from err
-        return server_point
-
     def _verify_server_key_exchange(
         self, client_random: bytes, server_random: bytes, ske: msg.ServerKeyExchange
     ) -> None:
@@ -580,42 +423,21 @@ class TLSClient:
 
     # --------------------------------------------------------- record layer
 
-    def _send_encrypted(self, content_type: int, plaintext: bytes) -> None:
-        explicit = self._client_seq.to_bytes(8, "big")
-        aad = explicit + _u8(content_type) + _u16(0x0303) + _u16(len(plaintext))
-        ciphertext = AESGCM(self._client_key).encrypt(self._client_iv + explicit, plaintext, aad)
-        self._client_seq += 1
-        self._send_record(content_type, explicit + ciphertext)
-
-    def _read_encrypted(self) -> tuple[int, bytes]:
-        content_type, fragment = self._read_record()
-        if len(fragment) < 24:
-            raise ProtocolError("Encrypted TLS record too short")
-        explicit, body = fragment[:8], fragment[8:]
-        aad = (
-            self._server_seq.to_bytes(8, "big")
-            + _u8(content_type)
-            + _u16(0x0303)
-            + _u16(len(body) - 16)
-        )
-        try:
-            plaintext = AESGCM(self._server_key).decrypt(self._server_iv + explicit, body, aad)
-        except Exception as err:
-            raise ProtocolError("TLS record failed authentication") from err
-        self._server_seq += 1
-        return content_type, plaintext
-
     def send(self, data: bytes) -> None:
-        for i in range(0, len(data), 16384):
-            self._send_encrypted(CT_APPLICATION_DATA, data[i : i + 16384])
+        if not self._established:
+            raise ProtocolError("TLS handshake incomplete")
+        if data:
+            self._send_record(ContentType.application_data, data)
 
     def recv(self) -> bytes:
         """Return the plaintext of the next application data record."""
+        if not self._established:
+            raise ProtocolError("TLS handshake incomplete")
         while True:
-            content_type, plaintext = self._read_encrypted()
-            if content_type == CT_APPLICATION_DATA:
+            content_type, plaintext = self._read_record()
+            if content_type == ContentType.application_data:
                 return plaintext
-            if content_type == CT_ALERT:
+            if content_type == ContentType.alert:
                 if plaintext[1:2] == b"\x00":
                     raise CannotConnect("Peer closed the TLS session")
                 raise ProtocolError(f"TLS alert: {plaintext.hex()}")
