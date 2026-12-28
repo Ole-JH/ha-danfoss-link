@@ -5,6 +5,7 @@
     "frontend",
     "http"
   ],
+  "categories": ["climate.thermostats_heating"],
   "codeowners": [
     "@Ole-JH"
   ],
