@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 import hashlib
+import ssl
 from unittest.mock import Mock
 
+from ecdsa import SigningKey
+from ecdsa.util import sigencode_der
 import pytest
+from tlslite.messages import ServerKeyExchange
 
 from custom_components.danfoss_link.api import tls
 from custom_components.danfoss_link.api.client import CONTROL_SERVER_NAME
 from custom_components.danfoss_link.api.errors import ProtocolError
+
+from .fake_mdg import FIXTURES
 
 
 @pytest.mark.parametrize(
@@ -55,3 +61,21 @@ def test_invalid_brainpool_point() -> None:
     client.group = 29
     with pytest.raises(ProtocolError, match="Invalid ECDHE"):
         client._ecdhe(b"\x04" + bytes(80))
+
+
+def test_brainpool_server_signature_covers_wire_parameters() -> None:
+    """Sign the wire bytes independently of tlslite's parameter serializer."""
+    cert = (FIXTURES / "app_brainpool_cert.pem").read_text()
+    key = SigningKey.from_pem((FIXTURES / "app_brainpool_key.pem").read_text())
+    client = tls.TLSClient(Mock(), b"", Mock())
+    client.server_certs = [ssl.PEM_cert_to_DER_cert(cert)]
+    point = key.verifying_key.to_string("uncompressed")
+    params = b"\x03\x00\x1d\x51" + point
+    cr, sr = bytes(32), b"s" * 32
+    ske = ServerKeyExchange(0xC02B, (3, 3)).createECDH(3, 29, point)
+    ske.hashAlg, ske.signAlg = 4, 3
+    ske.signature = key.sign(cr + sr + params, hashfunc=hashlib.sha256, sigencode=sigencode_der)
+    client._verify_server_key_exchange(cr, sr, ske)
+    ske.named_curve = 23
+    with pytest.raises(ProtocolError, match="signature is invalid"):
+        client._verify_server_key_exchange(cr, sr, ske)

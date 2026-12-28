@@ -369,7 +369,7 @@ class TLSClient:
         if not server_random or ske is None or not self.server_certs:
             raise ProtocolError("Incomplete TLS server handshake")
 
-        server_point = self._verify_server_key_exchange(client_random, server_random, ske)
+        server_point = self._verify_legacy_server_key_exchange(client_random, server_random, ske)
         premaster, our_point = self._ecdhe(server_point)
 
         flight = b""
@@ -455,7 +455,7 @@ class TLSClient:
             self.server_certs.append(body[pos : pos + length])
             pos += length
 
-    def _verify_server_key_exchange(
+    def _verify_legacy_server_key_exchange(
         self, client_random: bytes, server_random: bytes, ske: bytes
     ) -> bytes:
         """Check the ServerKeyExchange signature and return the server's ECDHE point."""
@@ -486,6 +486,23 @@ class TLSClient:
         except Exception as err:
             raise ProtocolError("ServerKeyExchange signature is invalid") from err
         return server_point
+
+    def _verify_server_key_exchange(
+        self, client_random: bytes, server_random: bytes, ske: msg.ServerKeyExchange
+    ) -> None:
+        """Check the signature against the presented certificate, not a trust anchor."""
+        try:
+            key_info = asn1_x509.Certificate.load(self.server_certs[0]).public_key
+            curve = _curve_from_params(key_info["algorithm"]["parameters"])
+            verifying_key = VerifyingKey.from_string(key_info["public_key"].native, curve=curve)
+            verifying_key.verify_digest(
+                ske.signature,
+                ske.hash(client_random, server_random),
+                sigdecode=sigdecode_der,
+                allow_truncate=True,
+            )
+        except Exception as err:
+            raise ProtocolError("ServerKeyExchange signature is invalid") from err
 
     def _ecdhe(self, server_point: bytes) -> tuple[bytes, bytes]:
         if self.group not in _ECDHE_GROUPS:
