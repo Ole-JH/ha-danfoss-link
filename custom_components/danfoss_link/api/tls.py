@@ -36,6 +36,8 @@ from tlslite.constants import (
     CipherSuite,
     ContentType,
     ExtensionType,
+    HandshakeType,
+    SignatureAlgorithm,
 )
 from tlslite.defragmenter import Defragmenter
 from tlslite.errors import BaseTLSException, TLSAbruptCloseError, TLSBadRecordMAC
@@ -454,6 +456,51 @@ class TLSClient:
             pos += 3
             self.server_certs.append(body[pos : pos + length])
             pos += length
+
+    def _server_flight(self) -> tuple[msg.ServerHello, msg.ServerKeyExchange, bool]:
+        kind, parser = self._read_handshake()
+        if kind != HandshakeType.server_hello:
+            raise ProtocolError("Expected ServerHello")
+        server = msg.ServerHello().parse(parser)
+        if server.server_version != _TLS12 or server.compression_method != 0:
+            raise ProtocolError("Unsupported TLS version or compression")
+        if server.cipher_suite not in _KEY_LENGTHS:
+            raise ProtocolError(f"Server chose unsupported cipher 0x{server.cipher_suite:04X}")
+
+        kind, parser = self._read_handshake()
+        if kind != HandshakeType.certificate:
+            raise ProtocolError("Expected server certificate")
+        # Keep DER opaque until the signing key is checked against known curves.
+        parser.startLengthCheck(3)
+        chain = Parser(parser.getVarBytes(3))
+        parser.stopLengthCheck()
+        while chain.getRemainingLength():
+            self.server_certs.append(bytes(chain.getVarBytes(3)))
+        if not self.server_certs or not all(self.server_certs):
+            raise ProtocolError("Missing server certificate")
+
+        kind, parser = self._read_handshake()
+        if kind != HandshakeType.server_key_exchange:
+            raise ProtocolError("Expected ServerKeyExchange")
+        ske = msg.ServerKeyExchange(server.cipher_suite, _TLS12).parse(parser)
+        if (
+            ske.curve_type != 3
+            or ske.signAlg != SignatureAlgorithm.ecdsa
+            or ske.hashAlg not in (2, 3, 4, 5, 6)
+        ):
+            raise ProtocolError("Unsupported ServerKeyExchange parameters")
+
+        kind, parser = self._read_handshake()
+        cert_requested = kind == HandshakeType.certificate_request
+        if cert_requested:
+            msg.CertificateRequest(_TLS12).parse(parser)
+            kind, parser = self._read_handshake()
+        if kind != HandshakeType.server_hello_done:
+            raise ProtocolError("Expected ServerHelloDone")
+        msg.ServerHelloDone().parse(parser)
+        if not self._messages.is_empty():
+            raise ProtocolError("Unexpected handshake data after ServerHelloDone")
+        return server, ske, cert_requested
 
     def _verify_legacy_server_key_exchange(
         self, client_random: bytes, server_random: bytes, ske: bytes
