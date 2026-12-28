@@ -30,6 +30,12 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from ecdsa import ECDH, BRAINPOOLP320r1, MalformedPointError, SigningKey, VerifyingKey
 from ecdsa.util import sigdecode_der, sigencode_der
+from tlslite import extensions as ext, messages as msg
+from tlslite.constants import (
+    CipherSuite,
+    ExtensionType,
+)
+from tlslite.errors import BaseTLSException
 
 from .credentials import _curve_from_params
 from .errors import CannotConnect, ProtocolError
@@ -50,7 +56,14 @@ HS_CLIENT_KEY_EXCHANGE = 16
 HS_FINISHED = 20
 
 TLS_ECDHE_ECDSA_AES128_GCM_SHA256 = 0xC02B
-TLS_ECDHE_ECDSA_AES256_GCM_SHA384 = 0xC02C
+# Some tlslite parsers assert field constraints or look up identifiers in tables.
+_DECODE_ERRORS = (SyntaxError, BaseTLSException, AssertionError, ValueError, LookupError)
+_TLS12 = (3, 3)
+TLS_ECDHE_ECDSA_AES256_GCM_SHA384 = CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
+_KEY_LENGTHS = {
+    TLS_ECDHE_ECDSA_AES256_GCM_SHA384: 32,
+    CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256: 16,
+}
 _CIPHERS = {
     TLS_ECDHE_ECDSA_AES128_GCM_SHA256: (16, "sha256"),
     TLS_ECDHE_ECDSA_AES256_GCM_SHA384: (32, "sha384"),
@@ -101,11 +114,8 @@ _APP_GROUPS = [
     0x0017, 0x001D, 0x0019, 0x001C, 0x001B, 0x0018, 0x001A,
     0x0016, 0x000E, 0x000D, 0x000B, 0x000C, 0x0009, 0x000A,
 ]  # fmt: skip
-_APP_SIGALGS = [
-    0x0601, 0x0602, 0x0603, 0x0501, 0x0502, 0x0503, 0x0401, 0x0402,
-    0x0403, 0x0301, 0x0302, 0x0303, 0x0201, 0x0202, 0x0203,
-]  # fmt: skip
-_SIGALGS = [0x0403, 0x0503, 0x0603, 0x0401, 0x0501, 0x0601]
+_APP_SIGALGS = [(digest, sig) for digest in (6, 5, 4, 3, 2) for sig in (1, 2, 3)]
+_SIGALGS = [(4, 3), (5, 3), (6, 3), (4, 1), (5, 1), (6, 1)]
 
 PROFILE_CONTROL = "control"
 PROFILE_APP = "app"
@@ -133,14 +143,6 @@ def _vec16(b: bytes) -> bytes:
 
 def _vec24(b: bytes) -> bytes:
     return _u24(len(b)) + b
-
-
-def _ext(ext_type: int, body: bytes) -> bytes:
-    return _u16(ext_type) + _vec16(body)
-
-
-def _u16_list(values: list[int]) -> bytes:
-    return b"".join(_u16(v) for v in values)
 
 
 def _handshake_msg(msg_type: int, body: bytes) -> bytes:
@@ -233,38 +235,31 @@ class TLSClient:
 
     def _client_hello(self, client_random: bytes) -> bytes:
         if self._profile == PROFILE_APP:
-            ciphers, exts = (
-                _APP_CIPHERS,
-                (
-                    _ext(EXT_EC_POINT_FORMATS, _vec8(b"\x03\x00\x01\x02"))
-                    + _ext(EXT_SUPPORTED_GROUPS, _vec16(_u16_list(_APP_GROUPS)))
-                    + _ext(EXT_SIGNATURE_ALGORITHMS, _vec16(_u16_list(_APP_SIGALGS)))
-                    + _ext(EXT_HEARTBEAT, b"\x01")
-                    + _ext(EXT_PADDING, b"\x00" * 250)
-                ),
-            )
+            ciphers = _APP_CIPHERS
+            extensions = [
+                ext.ECPointFormatsExtension().create([3, 0, 1, 2]),
+                ext.SupportedGroupsExtension().create(_APP_GROUPS),
+                ext.SignatureAlgorithmsExtension().create(_APP_SIGALGS),
+                ext.HeartbeatExtension().create(1),
+                ext.PaddingExtension().create(250),
+            ]
         else:
-            ciphers = list(_CIPHERS)[::-1]
-            exts = (
-                _ext(EXT_SIGNATURE_ALGORITHMS, _vec16(_u16_list(_SIGALGS)))
-                + _ext(EXT_SUPPORTED_GROUPS, _vec16(_u16_list([0x0017])))
-                + _ext(EXT_EC_POINT_FORMATS, _vec8(b"\x00"))
-                + _ext(EXT_RENEGOTIATION_INFO, b"\x00")
-                + _ext(EXT_EXTENDED_MASTER_SECRET, b"")
-            )
+            ciphers = list(_KEY_LENGTHS)
+            extensions = [
+                ext.SignatureAlgorithmsExtension().create(_SIGALGS),
+                ext.SupportedGroupsExtension().create([23]),
+                ext.ECPointFormatsExtension().create([0]),
+                ext.RenegotiationInfoExtension().create(b""),
+                ext.TLSExtension(extType=ExtensionType.extended_master_secret).create(b""),
+            ]
             if self._server_name:
-                name = _u8(0) + _vec16(self._server_name.encode())
-                exts += _ext(EXT_SERVER_NAME, _vec16(name))
-            exts += _ext(EXT_SIGNATURE_ALGORITHMS_CERT, _vec16(_u16_list(_SIGALGS)))
-        body = (
-            _u16(0x0303)
-            + client_random
-            + _vec8(b"")
-            + _vec16(_u16_list(ciphers))
-            + _vec8(b"\x00")
-            + _vec16(exts)
+                extensions.append(ext.SNIExtension().create(self._server_name.encode()))
+            extensions.append(ext.SignatureAlgorithmsCertExtension().create(_SIGALGS))
+        return bytes(
+            msg.ClientHello()
+            .create(_TLS12, client_random, b"", ciphers, extensions=extensions)
+            .write()
         )
-        return _handshake_msg(HS_CLIENT_HELLO, body)
 
     def handshake(self) -> None:
         client_random = os.urandom(32)
