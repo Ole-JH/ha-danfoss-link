@@ -25,6 +25,7 @@ import socket
 import struct
 
 from asn1crypto import x509 as asn1_x509
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.asymmetric import ec, x25519
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -33,9 +34,12 @@ from ecdsa.util import sigdecode_der, sigencode_der
 from tlslite import extensions as ext, messages as msg
 from tlslite.constants import (
     CipherSuite,
+    ContentType,
     ExtensionType,
 )
-from tlslite.errors import BaseTLSException
+from tlslite.defragmenter import Defragmenter
+from tlslite.errors import BaseTLSException, TLSAbruptCloseError, TLSBadRecordMAC
+from tlslite.messagesocket import MessageSocket
 
 from .credentials import _curve_from_params
 from .errors import CannotConnect, ProtocolError
@@ -161,6 +165,59 @@ def prf(secret: bytes, label: bytes, seed: bytes, length: int, hash_name: str) -
     return out[:length]
 
 
+class _AESGCM:
+    """tlslite AEAD interface backed exclusively by cryptography."""
+
+    isAEAD = True
+    isBlockCipher = False
+    nonceLength = 12
+    tagLength = 16
+    implementation = "cryptography"
+
+    def __init__(self, key: bytearray, implementations: list[str]) -> None:
+        self.name = f"aes{len(key) * 8}gcm"
+        self._cipher = AESGCM(bytes(key))
+
+    def seal(self, nonce: bytearray, data: bytearray, aad: bytearray) -> bytearray:
+        return bytearray(self._cipher.encrypt(bytes(nonce), bytes(data), bytes(aad)))
+
+    def open(self, nonce: bytearray, data: bytearray, aad: bytearray) -> bytearray | None:
+        try:
+            return bytearray(self._cipher.decrypt(bytes(nonce), bytes(data), bytes(aad)))
+        except InvalidTag:
+            return None  # tlslite raises TLSBadRecordMAC
+
+
+class _Records(MessageSocket):
+    """Override tlslite-ng's private cipher factory for our two TLS 1.2 suites."""
+
+    @staticmethod
+    def _getCipherSettings(cipherSuite: int) -> tuple[int, int, type[_AESGCM]]:
+        return _KEY_LENGTHS[cipherSuite], 4, _AESGCM
+
+    def _decryptSSL2(self, data: bytearray, padding: int) -> bytearray:
+        # tlslite also recognizes legacy headers, even after TLS 1.2 negotiation.
+        raise ProtocolError("Unexpected SSLv2 record")
+
+
+class _Transport:
+    """Serve bytes already read by the router before reading the socket."""
+
+    def __init__(self, sock: socket.socket, initial_data: bytes) -> None:
+        self.sock = sock
+        self.buffer = initial_data
+
+    def recv(self, size: int) -> bytes:
+        if not self.buffer:
+            self.buffer = self.sock.recv(16384)
+        data, self.buffer = self.buffer[:size], self.buffer[size:]
+        return data
+
+    def send(self, data: bytearray) -> int:
+        self.sock.sendall(data)
+        return len(data)
+
+
 class TLSClient:
     """A blocking TLS 1.2 client over an already connected socket."""
 
@@ -179,6 +236,9 @@ class TLSClient:
         self._signing_key = signing_key
         self._profile = profile
         self._server_name = server_name
+        self._transport = _Transport(sock, initial_data)
+        self._messages = Defragmenter()
+        self._messages.add_dynamic_size(ContentType.handshake, 1, 3)
         self._rbuf = initial_data  # bytes already read off the socket by the caller
         self._hs_buf = b""
         self._transcript = b""
@@ -186,34 +246,41 @@ class TLSClient:
         self._client_key = self._server_key = b""
         self._client_iv = self._server_iv = b""
         self._client_seq = self._server_seq = 0
+        self._records = _Records(self._transport, self._messages)
+        self._records.version = _TLS12
+        # The legacy handshake still passes sealed records including nonce and tag.
+        self._records.recordSize = self._records.recv_record_limit = 16384 + 24
+        self._established = False
         self.server_certs: list[bytes] = []
         self.cipher: int | None = None
         self.group: int | None = None
 
     # ------------------------------------------------------------------ I/O
 
-    def _recv_exact(self, n: int) -> bytes:
-        while len(self._rbuf) < n:
-            data = self.sock.recv(16384)
-            if not data:
-                raise CannotConnect("Connection closed by peer")
-            self._rbuf += data
-        out, self._rbuf = self._rbuf[:n], self._rbuf[n:]
-        return out
-
     def _read_record(self) -> tuple[int, bytes]:
-        header = self._recv_exact(5)
-        length = struct.unpack(">H", header[3:5])[0]
-        if length > 16384 + 2048:
-            raise ProtocolError(f"TLS record too large ({length} bytes)")
-        return header[0], self._recv_exact(length)
+        try:
+            # The transport is blocking, so recvRecord yields a complete record.
+            header, parser = next(self._records.recvRecord())
+        except TLSAbruptCloseError as err:
+            raise CannotConnect("Connection closed by peer") from err
+        except TLSBadRecordMAC as err:
+            raise ProtocolError("TLS record failed authentication") from err
+        except _DECODE_ERRORS as err:
+            raise ProtocolError("Malformed TLS record") from err
+        return header.type, bytes(parser.bytes)
 
-    def _send_record(self, content_type: int, fragment: bytes, version: int = 0x0303) -> None:
-        self.sock.sendall(_u8(content_type) + _u16(version) + _vec16(fragment))
+    def _send_record(
+        self, content_type: int, fragment: bytes, version: tuple[int, int] = _TLS12
+    ) -> None:
+        if isinstance(version, int):
+            version = divmod(version, 256)
+        self._records.version = version
+        self._records.sendMessageBlocking(msg.Message(content_type, bytearray(fragment)))
+        self._records.version = _TLS12
 
     def has_buffered_data(self) -> bool:
         """True if bytes are already read from the socket but not yet returned."""
-        return bool(self._rbuf)
+        return bool(self._transport.buffer)
 
     # ------------------------------------------------------------ handshake
 

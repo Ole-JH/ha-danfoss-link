@@ -25,6 +25,12 @@ def test_client_hello(profile: str, digest: str) -> None:
     assert hashlib.sha256(client._client_hello(bytes(32))).hexdigest() == digest
 
 
+def test_reject_legacy_record() -> None:
+    client = tls.TLSClient(Mock(), b"", Mock(), initial_data=b"\x80\x03abc")
+    with pytest.raises(ProtocolError, match="SSLv2"):
+        client._read_record()
+
+
 def test_invalid_brainpool_point() -> None:
     client = tls.TLSClient(Mock(), b"", Mock())
     client.group = 29
