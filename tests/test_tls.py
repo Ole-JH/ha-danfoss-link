@@ -25,6 +25,25 @@ def test_client_hello(profile: str, digest: str) -> None:
     assert hashlib.sha256(client._client_hello(bytes(32))).hexdigest() == digest
 
 
+def test_handshake_spans_records_and_preserves_surplus() -> None:
+    sock = Mock()
+    # The router already consumed part of a TLS header. The second record
+    # finishes the first message and also contains a complete ServerHelloDone.
+    sock.recv.side_effect = [
+        b"\x03\x00\x02\x02\x00",
+        b"\x16\x03\x03\x00\x07\x00\x01x\x0e\x00\x00\x00",
+    ]
+    client = tls.TLSClient(sock, b"", Mock(), initial_data=b"\x16\x03")
+    assert client.has_buffered_data()
+    kind, body = client._read_handshake()
+    assert kind == 2 and body.getVarBytes(3) == b"x"
+    kind, body = client._read_handshake()
+    assert kind == 14 and body.getVarBytes(3) == b""
+    transcript = b"\x02\x00\x00\x01x\x0e\x00\x00\x00"
+    assert client._transcript.digest("sha256") == hashlib.sha256(transcript).digest()
+    assert not client.has_buffered_data()
+
+
 def test_reject_legacy_record() -> None:
     client = tls.TLSClient(Mock(), b"", Mock(), initial_data=b"\x80\x03abc")
     with pytest.raises(ProtocolError, match="SSLv2"):

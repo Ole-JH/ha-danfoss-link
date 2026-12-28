@@ -39,7 +39,9 @@ from tlslite.constants import (
 )
 from tlslite.defragmenter import Defragmenter
 from tlslite.errors import BaseTLSException, TLSAbruptCloseError, TLSBadRecordMAC
+from tlslite.handshakehashes import HandshakeHashes
 from tlslite.messagesocket import MessageSocket
+from tlslite.utils.codec import Parser
 
 from .credentials import _curve_from_params
 from .errors import CannotConnect, ProtocolError
@@ -241,7 +243,7 @@ class TLSClient:
         self._messages.add_dynamic_size(ContentType.handshake, 1, 3)
         self._rbuf = initial_data  # bytes already read off the socket by the caller
         self._hs_buf = b""
-        self._transcript = b""
+        self._transcript = HandshakeHashes()
         self._hash_name = "sha256"
         self._client_key = self._server_key = b""
         self._client_iv = self._server_iv = b""
@@ -284,7 +286,7 @@ class TLSClient:
 
     # ------------------------------------------------------------ handshake
 
-    def _read_handshake(self) -> tuple[int, bytes]:
+    def _read_legacy_handshake(self) -> tuple[int, bytes]:
         buf, self._hs_buf = self._hs_buf, b""
         while len(buf) < 4 or len(buf) < 4 + int.from_bytes(buf[1:4], "big"):
             content_type, fragment = self._read_record()
@@ -299,6 +301,19 @@ class TLSClient:
         self._hs_buf = buf[4 + length :]
         self._transcript += message
         return message[0], message[4:]
+
+    def _read_handshake(self) -> tuple[int, Parser]:
+        while (item := self._messages.get_message()) is None:
+            content_type, fragment = self._read_record()
+            if content_type == ContentType.alert:
+                raise ProtocolError(f"TLS alert during handshake: {fragment.hex()}")
+            if content_type != ContentType.handshake:
+                raise ProtocolError(f"Expected handshake record, got type {content_type}")
+            self._messages.add_data(content_type, fragment)
+        _, message = item
+        self._transcript.update(message)
+        # tlslite message parsers consume the length prefix after the type.
+        return message[0], Parser(message[1:])
 
     def _client_hello(self, client_random: bytes) -> bytes:
         if self._profile == PROFILE_APP:
@@ -329,6 +344,7 @@ class TLSClient:
         )
 
     def handshake(self) -> None:
+        self._transcript = b""
         client_random = os.urandom(32)
         hello = self._client_hello(client_random)
         self._transcript += hello
@@ -339,7 +355,7 @@ class TLSClient:
         cert_requested = False
         ems = False
         while True:
-            msg_type, body = self._read_handshake()
+            msg_type, body = self._read_legacy_handshake()
             if msg_type == HS_SERVER_HELLO:
                 server_random, ems = self._parse_server_hello(body)
             elif msg_type == HS_CERTIFICATE:
