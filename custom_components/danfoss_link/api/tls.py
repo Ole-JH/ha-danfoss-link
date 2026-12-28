@@ -28,7 +28,7 @@ from asn1crypto import x509 as asn1_x509
 from cryptography.hazmat.primitives.asymmetric import ec, x25519
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from ecdsa import ECDH, BRAINPOOLP320r1, SigningKey, VerifyingKey
+from ecdsa import ECDH, BRAINPOOLP320r1, MalformedPointError, SigningKey, VerifyingKey
 from ecdsa.util import sigdecode_der, sigencode_der
 
 from .credentials import _curve_from_params
@@ -428,7 +428,7 @@ class TLSClient:
                 Encoding.X962, PublicFormat.UncompressedPoint
             )
             return ec_private.exchange(ec.ECDH(), ec_peer), ours
-        except ValueError as err:
+        except (ValueError, MalformedPointError) as err:
             raise ProtocolError(f"Invalid ECDHE public key from server: {err}") from err
 
     # --------------------------------------------------------- record layer
