@@ -25,6 +25,11 @@ _LOGGER = logging.getLogger(__name__)
 _LABELS = {
     "en": {"room": "Room:", "node": "Device:", "dismiss": "Dismiss to mark it as read."},
     "da": {"room": "Rum:", "node": "Enhed:", "dismiss": "Afvis for at markere den som læst."},
+    "it": {
+        "room": "Stanza:",
+        "node": "Dispositivo:",
+        "dismiss": "Chiudi la notifica per segnarlo come letto.",
+    },
 }
 
 
@@ -61,7 +66,8 @@ class AlarmNotifier:
         self._unsubscribe: list[Any] = []
 
     def _language(self) -> str:
-        return "da" if self.hass.config.language.startswith("da") else "en"
+        language = self.hass.config.language.split("-")[0]
+        return language if language in _LABELS else "en"
 
     def _notification_id(self, alarm_id: int) -> str:
         return f"{self._prefix}{alarm_id}"
