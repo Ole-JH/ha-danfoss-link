@@ -4,11 +4,11 @@ The [Danfoss TLS client](../custom_components/danfoss_link/api/tls.py) handles
 two TLS 1.2 profiles. Control connects to the MDG relay, including during remote
 pairing. The app profile starts after the router hands the socket to the CC.
 
-**Security limitation.** This client checks the ServerKeyExchange signature
-with the key supplied by the peer. It does not authenticate the relay's
-certificate chain or pin the controller identity. A peer can present its own
-certificate and sign with its own key. Do not treat a successful handshake
-as proof of identity.
+The client checks the ServerKeyExchange signature with the key supplied by
+the peer. On controller connections after pairing, it verifies that key
+against the saved SHA-256 fingerprint before sending its client flight.
+Initial pairing authenticates the controller key with PACE. The relay's
+certificate chain is unverified.
 
 ## Why the standard TLS backend cannot take over
 
@@ -49,7 +49,7 @@ to tlslite-ng's own ciphers.
 | `_server_flight` | ServerHello, ServerKeyExchange, CertificateRequest and ServerHelloDone parse the server messages. Parser reads the length-prefixed certificate list. | Enforce the expected order, version, compression and cipher policy. Keep peer DER opaque until the signing key can be matched against known curves. |
 | `_verify_server_key_exchange` | tlslite-ng hashes the signed parameters, asn1crypto extracts the public key and ecdsa verifies the signature. | Restrict the signing curve to known parameters. Signature verification alone does not establish peer identity. |
 | `_ecdhe`, `_brainpool320_ecdh` | cryptography handles NIST curves and X25519. ecdsa.ECDH handles Brainpool. | Route the 81-byte group 29 point to Brainpool. |
-| `handshake`, `_finished` | tlslite-ng serializes the client flight, maintains transcript digests and derives the master secret, key block and Finished values with calc_key. | Select the [extended master secret](https://www.rfc-editor.org/rfc/rfc7627#section-4) when negotiated, sign with ecdsa, activate each direction at ChangeCipherSpec and check the complete server Finished with hmac.compare_digest. |
+| `handshake`, `_finished` | tlslite-ng serializes the client flight, maintains transcript digests and derives the master secret, key block and Finished values with calc_key. | Verify the controller key pin when required, select the [extended master secret](https://www.rfc-editor.org/rfc/rfc7627#section-4) when negotiated, sign with ecdsa, activate each direction at ChangeCipherSpec and check the complete server Finished with hmac.compare_digest. |
 | `send`, `recv` | Python sockets and the record methods above | Distinguish data, alerts and close notifications. |
 
 ## Validation

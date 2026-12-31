@@ -41,10 +41,9 @@ alongside it.
   relay works today, but there is no promise it stays up.
 - **Pairing uses the cloud relay only.** Remote pairing (PACE on brainpoolP320r1)
   works against a real CC; LAN pairing codes (`0000...`) are not supported.
-- **Peer certificate not validated.** Like the app, the integration uses a custom TLS
-  stack (the CC's brainpoolP320r1 certificates are unsupported by OpenSSL). It checks the
-  handshake signatures but does not verify the relay's or the CC's certificate chain,
-  so a man-in-the-middle on the network path is not ruled out.
+- **Controller key pinning.** Pairing authenticates the controller public key with
+  PACE. The integration saves its fingerprint and verifies it during the TLS handshake
+  on every controller tunnel. The relay's certificate chain is still unverified.
 - **Tested on one setup so far.** It is confirmed on a real Link CC, but the message
   formats come from reverse engineering and other device mixes may behave differently.
   Please open an issue with debug logs if anything doesn't work with your CC.

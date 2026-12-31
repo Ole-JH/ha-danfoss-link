@@ -9,10 +9,10 @@ from typing import Any
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_CERT_PEM, CONF_KEY_PEM, CONF_PEER_ID
+from .const import CONF_CC_KEY_SHA256, CONF_CERT_PEM, CONF_KEY_PEM, CONF_PEER_ID
 from .coordinator import DanfossLinkConfigEntry
 
-TO_REDACT = {CONF_CERT_PEM, CONF_KEY_PEM, CONF_PEER_ID, "serialNo"}
+TO_REDACT = {CONF_CC_KEY_SHA256, CONF_CERT_PEM, CONF_KEY_PEM, CONF_PEER_ID, "serialNo"}
 
 
 async def async_get_config_entry_diagnostics(

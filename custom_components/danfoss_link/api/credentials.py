@@ -81,10 +81,18 @@ def pem_encode(label: str, der: bytes) -> str:
     return f"-----BEGIN {label}-----\n" + "\n".join(lines) + f"\n-----END {label}-----\n"
 
 
+def _public_key_der(cert_der: bytes) -> bytes:
+    return asn1_x509.Certificate.load(cert_der).public_key.dump()
+
+
 def public_key_pem(cert_der: bytes) -> bytes:
     """The certificate's SubjectPublicKeyInfo as PEM (OpenSSL `PEM_write_bio_PUBKEY`)."""
-    spki = asn1_x509.Certificate.load(cert_der)["tbs_certificate"]["subject_public_key_info"]
-    return pem_encode("PUBLIC KEY", spki.dump()).encode("ascii")
+    return pem_encode("PUBLIC KEY", _public_key_der(cert_der)).encode("ascii")
+
+
+def public_key_sha256(cert_der: bytes) -> str:
+    """Return the SHA-256 fingerprint of the DER SubjectPublicKeyInfo."""
+    return hashlib.sha256(_public_key_der(cert_der)).hexdigest()
 
 
 def subject_key_identifier(cert_der: bytes) -> str:
@@ -169,6 +177,7 @@ class AppIdentity:
     cert_der: bytes
     signing_key: SigningKey
     peer_id: str
+    cc_key_sha256: str | None = None
 
     @property
     def cert_pem(self) -> str:
@@ -184,7 +193,13 @@ class AppIdentity:
         return subject_key_identifier(self.cert_der)
 
     @classmethod
-    def from_pem(cls, cert_pem: str, key_pem: str, peer_id: str) -> AppIdentity:
+    def from_pem(
+        cls, cert_pem: str, key_pem: str, peer_id: str, cc_key_sha256: str | None = None
+    ) -> AppIdentity:
+        if cc_key_sha256 is not None:
+            cc_key_sha256 = re.sub(r"[\s:]", "", cc_key_sha256).lower()
+            if not re.fullmatch(r"[0-9a-f]{64}", cc_key_sha256):
+                raise InvalidCredentials("CC public key fingerprint must be 64 hex digits")
         certs = [der for label, der in _pem_blocks(cert_pem) if label == "CERTIFICATE"]
         if not certs:
             raise InvalidCredentials("No CERTIFICATE block found in the app certificate")
@@ -203,7 +218,7 @@ class AppIdentity:
         ours = signing_key.verifying_key.to_string("uncompressed")
         if ours != cert_point:
             raise InvalidCredentials("The private key does not belong to the certificate")
-        return cls(cert_der, signing_key, normalize_peer_id(peer_id))
+        return cls(cert_der, signing_key, normalize_peer_id(peer_id), cc_key_sha256)
 
     @staticmethod
     def _load_key(key_pem: str, cert_curve: Curve) -> SigningKey:

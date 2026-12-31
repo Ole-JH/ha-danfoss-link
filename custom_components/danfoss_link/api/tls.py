@@ -7,10 +7,9 @@ ClientHello and nonstandard group 29. See docs/tls.md for the library boundary.
 The handshake logic is derived from the MIT-licensed client in
 https://github.com/dfhdsrfjgdf/ha-danfoss-link (see NOTICE).
 
-Limitation: like that client, this does not validate the peer certificate
-chain. The ServerKeyExchange signature is checked against the presented
-certificate, which protects against a broken handshake but not against an
-active man-in-the-middle presenting its own certificate.
+The ServerKeyExchange signature is checked against the presented certificate.
+Controller reconnects also require a pinned public key. Relay and initial
+pairing TLS handshakes do not validate the peer certificate chain.
 """
 
 from __future__ import annotations
@@ -46,8 +45,8 @@ from tlslite.utils.codec import Parser
 from tlslite.x509 import X509
 from tlslite.x509certchain import X509CertChain
 
-from .credentials import _curve_from_params
-from .errors import CannotConnect, ProtocolError
+from .credentials import _curve_from_params, public_key_sha256
+from .errors import CannotConnect, ControllerKeyMismatch, ProtocolError
 
 # Some tlslite parsers assert field constraints or look up identifiers in tables.
 _DECODE_ERRORS = (SyntaxError, BaseTLSException, AssertionError, ValueError, LookupError)
@@ -163,12 +162,14 @@ class TLSClient:
         profile: str = PROFILE_CONTROL,
         server_name: str | None = None,
         initial_data: bytes = b"",
+        cc_key_sha256: str | None = None,
     ) -> None:
         self.sock = sock
         self._cert_der = cert_der
         self._signing_key = signing_key
         self._profile = profile
         self._server_name = server_name
+        self._cc_key_sha256 = cc_key_sha256
         self._transport = _Transport(sock, initial_data)
         self._messages = Defragmenter()
         self._messages.add_dynamic_size(ContentType.handshake, 1, 3)
@@ -265,6 +266,11 @@ class TLSClient:
         self.cipher = server.cipher_suite
         self.group = ske.named_curve
         self._verify_server_key_exchange(client_random, server.random, ske)
+        if (
+            self._cc_key_sha256 is not None
+            and public_key_sha256(self.server_certs[0]) != self._cc_key_sha256
+        ):
+            raise ControllerKeyMismatch("CC public key does not match the stored fingerprint")
         premaster, our_point = self._ecdhe(bytes(ske.ecdh_Ys))
 
         flight = bytearray()

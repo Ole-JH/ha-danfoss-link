@@ -31,7 +31,7 @@ from custom_components.danfoss_link.api.credentials import (
     subject_key_identifier,
 )
 
-from .fake_mdg import FIXTURES, PAIR_ID, PAIR_PASSWORD, PAIRING_CODE, FakeMDG
+from .fake_mdg import CC_KEY_SHA256, FIXTURES, PAIR_ID, PAIR_PASSWORD, PAIRING_CODE, FakeMDG
 
 CC_PEER_ID = "a1:c3:d7:ea:24:7c:fd:c3:0a:18:36:90:c2:d9:dd:7d:5f:2e:ea:af"
 
@@ -198,6 +198,7 @@ def test_pair_then_read_rooms(fake: FakeMDG) -> None:
     identity = _pair(fake, name="My Home Assistant")
     fake.wait_for_pairing()
     assert identity.peer_id == CC_PEER_ID
+    assert identity.cc_key_sha256 == CC_KEY_SHA256
     assert fake.pairing_results == [True]
     # The CC got our name and the certificate we present from now on.
     assert fake.paired == [("My Home Assistant", identity.cert_der)]
@@ -207,8 +208,9 @@ def test_pair_then_read_rooms(fake: FakeMDG) -> None:
     # The CC was whitelisted on the control connection after pairing.
     assert fake.whitelist == [CC_PEER_ID.encode()]
 
-    # The stored PEMs are enough to connect again.
-    stored = AppIdentity.from_pem(identity.cert_pem, identity.key_pem, identity.peer_id)
+    stored = AppIdentity.from_pem(
+        identity.cert_pem, identity.key_pem, identity.peer_id, identity.cc_key_sha256
+    )
     client = DanfossLinkClient(stored, hosts=("127.0.0.1",), port=fake.control_port, timeout=5)
     try:
         assert client.get("/api/rooms")[0]["name"] == "Living room"

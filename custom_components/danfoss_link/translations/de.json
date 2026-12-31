@@ -23,36 +23,38 @@
       },
       "verify": {
         "title": "Gekoppelt, aber noch keine Verbindung möglich",
-        "description": "Home Assistant ist jetzt mit der CC gekoppelt, aber die erste Verbindung ist fehlgeschlagen. Sende das Formular erneut ab, um es noch einmal zu versuchen; einen neuen Code brauchst du nicht."
+        "description": "Die CC ist gekoppelt. Sende das Formular erneut ab, um die Verbindung mit denselben Zugangsdaten erneut aufzubauen."
       },
       "credentials": {
         "title": "Exportierte App-Zugangsdaten verwenden",
-        "description": "Home Assistant verbindet sich genau wie die Danfoss-Link-App und benötigt daher die Identität der App. Exportiere sie einmalig aus einer gekoppelten Android-App (siehe README) und füge die Dateien hier ein. Du kannst auch einen Pfad zur Datei angeben, relativ zu deinem Home-Assistant-Konfigurationsordner. Schließe die Danfoss-Link-App, solange Home Assistant verbunden ist.",
+        "description": "Gib die exportierten App-Zugangsdaten und einen unabhängig verifizierten Fingerabdruck des öffentlichen Schlüssels der CC ein. Für die PEM-Dateien der App kannst du auch Dateipfade angeben. Schließe die Danfoss-Link-App, bevor Home Assistant die Verbindung aufbaut.",
         "data": {
           "cert_pem": "App-Zertifikat (app_cert.pem)",
           "key_pem": "Privater Schlüssel der App (app_key.pem)",
           "peer_id": "Peer-ID der CC",
+          "cc_key_sha256": "Fingerabdruck des öffentlichen Schlüssels der CC (SHA-256)",
           "alarm_notifications": "Alarmbenachrichtigungen"
         },
         "data_description": {
           "cert_pem": "Beginnt mit -----BEGIN CERTIFICATE-----",
           "key_pem": "Beginnt mit -----BEGIN PRIVATE KEY----- oder -----BEGIN EC PRIVATE KEY-----",
           "peer_id": "20 Bytes Hex aus dem Ordner „pairings“ der App, z. B. e7:af:e3:77:...",
+          "cc_key_sha256": "64 Hexadezimalzeichen aus dem DER-codierten SubjectPublicKeyInfo des öffentlichen Schlüssels der CC. Siehe die Anleitung zu exportierten Zugangsdaten.",
           "alarm_notifications": "Zeigt jeden ungelesenen Alarm im Benachrichtigungsbereich an. Wird eine Benachrichtigung verworfen, wird der Alarm als gelesen markiert. Du kannst dies später unter „Konfigurieren“ ändern."
         }
       },
       "reconfigure": {
         "title": "Danfoss-Link-Zugangsdaten aktualisieren",
-        "description": "Füge neu exportierte Zugangsdaten ein, zum Beispiel nach einer erneuten Kopplung der App.",
-        "data": {
-          "cert_pem": "App-Zertifikat (app_cert.pem)",
-          "key_pem": "Privater Schlüssel der App (app_key.pem)",
-          "peer_id": "Peer-ID der CC"
+        "description": "Kopple Home Assistant mit einem Code von der CC oder gib die App-Zugangsdaten mit einem verifizierten Schlüsselfingerabdruck ein.",
+        "menu_options": {
+          "pair": "Mit dem Code der CC koppeln",
+          "credentials": "Exportierte App-Zugangsdaten verwenden"
         }
       }
     },
     "error": {
-      "invalid_credentials": "Das Zertifikat, der private Schlüssel oder die Peer-ID konnte nicht gelesen werden, oder der Schlüssel gehört nicht zum Zertifikat.",
+      "invalid_credentials": "Das Zertifikat, der private Schlüssel, die Peer-ID oder der Schlüsselfingerabdruck konnte nicht gelesen werden, oder der Schlüssel gehört nicht zum Zertifikat.",
+      "cc_key_mismatch": "Der öffentliche Schlüssel der CC stimmt nicht mit dem gespeicherten Fingerabdruck überein. Prüfe den verifizierten Fingerabdruck oder kopple Home Assistant erneut mit einem Code von der CC.",
       "cc_offline": "Die Danfoss-Cloud hat die Zugangsdaten akzeptiert, aber deine CC ist nicht online oder kennt diese App nicht. Prüfe, ob die CC mit dem Internet verbunden ist und ob die Peer-ID stimmt.",
       "cannot_connect": "Verbindung über die Danfoss-Cloud nicht möglich. Stelle sicher, dass die Danfoss-Link-App, die diese Zugangsdaten verwendet, geschlossen ist, und versuche es erneut.",
       "unknown": "Unerwarteter Fehler, weitere Informationen in den Protokollen.",

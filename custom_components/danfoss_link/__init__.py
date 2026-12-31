@@ -13,6 +13,7 @@ from .alarms import AlarmNotifier
 from .api import AppIdentity, DanfossLinkClient, InvalidCredentials
 from .const import (
     CONF_ALARM_NOTIFICATIONS,
+    CONF_CC_KEY_SHA256,
     CONF_CERT_PEM,
     CONF_KEY_PEM,
     CONF_PEER_ID,
@@ -47,12 +48,18 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: DanfossLinkConfigEntry) -> bool:
     """Set up Danfoss Link from a config entry."""
+    if not (cc_key_sha256 := entry.data.get(CONF_CC_KEY_SHA256)):
+        raise ConfigEntryError(
+            "Missing Danfoss Link controller public key fingerprint. "
+            "Use Reconfigure to pair with the controller or enter a verified fingerprint."
+        )
     try:
         identity = await hass.async_add_executor_job(
             AppIdentity.from_pem,
             entry.data[CONF_CERT_PEM],
             entry.data[CONF_KEY_PEM],
             entry.data[CONF_PEER_ID],
+            cc_key_sha256,
         )
     except InvalidCredentials as err:
         raise ConfigEntryError(f"Stored Danfoss Link credentials are invalid: {err}") from err

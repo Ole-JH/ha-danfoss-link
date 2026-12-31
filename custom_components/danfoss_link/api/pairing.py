@@ -54,7 +54,9 @@ from .client import (
 from .credentials import (
     AppIdentity,
     generate_certificate,
+    normalize_peer_id,
     public_key_pem,
+    public_key_sha256,
     subject_key_identifier,
 )
 from .errors import (
@@ -65,6 +67,7 @@ from .errors import (
     PairingTimeout,
     ProtocolError,
     RoutingError,
+    WrongController,
     WrongPairingCode,
 )
 from .tls import TLS_ECDHE_ECDSA_AES256_GCM_SHA384, TLSClient
@@ -251,7 +254,7 @@ class _PairingClient(DanfossLinkClient):
         # Like the app, only the first router is used.
         host, port = routers[0].str(1), routers[0].int(2)
         try:
-            tls = self._connect_router(host, port, routing.bytes(5) or b"")  # type: ignore[arg-type]
+            tls = self._connect_router(host, port, routing.bytes(5) or b"", cc_key_sha256=None)  # type: ignore[arg-type]
         except RoutingError as err:
             if err.code == ROUTING_PEER_TIMEOUT:
                 raise PairingCodeExpired("The CC did not pick up the pairing call") from err
@@ -300,6 +303,7 @@ def pair_with_code(
     code: str,
     *,
     name: str = DEFAULT_NAME,
+    expected_peer_id: str | None = None,
     hosts: Sequence[str] = MDG_HOSTS,
     port: int = MDG_PORT,
     timeout: float = DEFAULT_TIMEOUT,
@@ -308,9 +312,12 @@ def pair_with_code(
     """Pair a new identity with the CC showing `code` and return it.
 
     Blocking. The returned identity has `cert_pem`, `key_pem` and the CC's
-    `peer_id`, ready for `DanfossLinkClient`.
+    `peer_id` and authenticated public-key fingerprint, ready for `DanfossLinkClient`.
+    When `expected_peer_id` is set, pairing completes only for that controller.
     """
     pair_id, password = parse_pairing_code(code)
+    if expected_peer_id is not None:
+        expected_peer_id = normalize_peer_id(expected_peer_id)
     cert_pem, key_pem = generate_certificate(name)
     # The CC's peer ID is not known yet; the placeholder is never sent.
     unpaired = AppIdentity.from_pem(cert_pem, key_pem, "00" * 20)
@@ -327,12 +334,15 @@ def pair_with_code(
             raise ProtocolError("The CC did not present a certificate")
         stream = _ControlConnection(tls)
         _run_pace(stream, password, cc_cert, unpaired.cert_der)
+        cc_peer_id = subject_key_identifier(cc_cert)
+        if expected_peer_id is not None and cc_peer_id != expected_peer_id:
+            raise WrongController("The pairing code is for a different CC")
+        cc_key_sha256 = public_key_sha256(cc_cert)
         _LOGGER.debug("PACE succeeded, exchanging contact info")
         stream.send(PT_CONTACT_INFO, pb.bytes_field(1, name))
         got, info = stream.recv()
         if got != PT_CONTACT_INFO:
             raise ProtocolError(f"Expected contact_info, got pairing message {got}")
-        cc_peer_id = subject_key_identifier(cc_cert)
         _LOGGER.debug("Paired with CC %s (%s)", cc_peer_id, info.str(1))
         stream.close()
         tls = None
@@ -347,4 +357,4 @@ def pair_with_code(
         if tls is not None:
             tls.close()
         client.close()
-    return AppIdentity.from_pem(cert_pem, key_pem, cc_peer_id)
+    return AppIdentity.from_pem(cert_pem, key_pem, cc_peer_id, cc_key_sha256)

@@ -47,6 +47,7 @@ from custom_components.danfoss_link.api import (
 )
 from custom_components.danfoss_link.cc_time import clock_drift, parse_cc_time
 from custom_components.danfoss_link.const import (
+    CONF_CC_KEY_SHA256,
     CONF_CERT_PEM,
     CONF_CODE,
     CONF_KEY_PEM,
@@ -56,12 +57,14 @@ from custom_components.danfoss_link.const import (
 from custom_components.danfoss_link.diagnostics import async_get_config_entry_diagnostics
 
 from .common import MockConfigEntry, async_fire_time_changed
-from .fake_mdg import FIXTURES, PAIR_ID, PAIR_PASSWORD, PAIRING_CODE, FakeMDG
+from .fake_mdg import CC_KEY_SHA256, FIXTURES, PAIR_ID, PAIR_PASSWORD, PAIRING_CODE, FakeMDG
 
 PEER_ID = "e7:af:e3:77:61:90:0d:b5:1f:87:d9:7c:ea:da:10:1e:25:26:9b:a1"
 CERT = (FIXTURES / "app_p256_cert.pem").read_text()
 KEY = (FIXTURES / "app_p256_key.pem").read_text()
-USER_INPUT = {CONF_CERT_PEM: CERT, CONF_KEY_PEM: KEY, CONF_PEER_ID: PEER_ID.replace(":", "_")}
+LEGACY_DATA = {CONF_CERT_PEM: CERT, CONF_KEY_PEM: KEY, CONF_PEER_ID: PEER_ID}
+ENTRY_DATA = {**LEGACY_DATA, CONF_CC_KEY_SHA256: CC_KEY_SHA256}
+USER_INPUT = {**ENTRY_DATA, CONF_PEER_ID: PEER_ID.replace(":", "_")}
 
 
 @pytest.fixture
@@ -83,7 +86,7 @@ async def _setup(hass: HomeAssistant) -> MockConfigEntry:
         domain=DOMAIN,
         title="My home",
         unique_id=PEER_ID,
-        data={CONF_CERT_PEM: CERT, CONF_KEY_PEM: KEY, CONF_PEER_ID: PEER_ID},
+        data=ENTRY_DATA,
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -111,6 +114,7 @@ async def test_user_flow(hass: HomeAssistant, fake: FakeMDG) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "My home"
     assert result["data"][CONF_PEER_ID] == PEER_ID
+    assert result["data"][CONF_CC_KEY_SHA256] == CC_KEY_SHA256
     assert result["result"].unique_id == PEER_ID
     assert result["result"].options == {"alarm_notifications": True}
     await hass.async_block_till_done()
@@ -128,10 +132,12 @@ async def test_user_flow_reads_files(hass: HomeAssistant, fake: FakeMDG, tmp_pat
             CONF_CERT_PEM: "creds/app_cert.pem",
             CONF_KEY_PEM: str(tmp_path / "creds" / "app_key.pem"),
             CONF_PEER_ID: PEER_ID,
+            CONF_CC_KEY_SHA256: CC_KEY_SHA256.upper(),
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_CERT_PEM].startswith("-----BEGIN CERTIFICATE-----")
+    assert result["data"][CONF_CC_KEY_SHA256] == CC_KEY_SHA256
     await hass.async_block_till_done()
 
 
@@ -141,6 +147,8 @@ async def test_user_flow_reads_files(hass: HomeAssistant, fake: FakeMDG, tmp_pat
         ({CONF_KEY_PEM: (FIXTURES / "server_key.pem").read_text()}, "invalid_credentials"),
         ({CONF_PEER_ID: "e7:af"}, "invalid_credentials"),
         ({CONF_CERT_PEM: "/does/not/exist.pem"}, "invalid_credentials"),
+        ({CONF_CC_KEY_SHA256: ""}, "invalid_credentials"),
+        ({CONF_CC_KEY_SHA256: "ab" * 32}, "cc_key_mismatch"),
     ],
 )
 async def test_user_flow_invalid(
@@ -188,12 +196,18 @@ async def test_reconfigure(
 ) -> None:
     entry = await _setup(hass)
     result = await entry.start_reconfigure_flow(hass)
-    assert result["type"] is FlowResultType.FORM
+    assert result["type"] is FlowResultType.MENU
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "credentials"}
+    )
     other = {**USER_INPUT, CONF_PEER_ID: "00" * 20}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], other)
     assert result["reason"] == "wrong_cc"
 
     result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "credentials"}
+    )
     result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
     assert result["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
@@ -402,7 +416,7 @@ async def test_setup_retries_when_cc_offline(hass: HomeAssistant, fake: FakeMDG)
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id=PEER_ID,
-        data={CONF_CERT_PEM: CERT, CONF_KEY_PEM: KEY, CONF_PEER_ID: PEER_ID},
+        data=ENTRY_DATA,
     )
     entry.add_to_hass(hass)
     await hass.config_entries.async_setup(entry.entry_id)
@@ -437,6 +451,23 @@ async def test_short_relay_outage_keeps_entities_available(
     assert coordinator.update_interval.total_seconds() == 60
 
 
+async def test_key_mismatch_makes_entities_unavailable(hass: HomeAssistant, fake: FakeMDG) -> None:
+    entry = await _setup(hass)
+    fake.ctx.load_cert_chain(FIXTURES / "app_p256_cert.pem", FIXTURES / "app_p256_key.pem")
+    fake.drop_connections()
+    await entry.runtime_data.async_refresh()
+    assert hass.states.get("climate.living_room").state == "unavailable"
+
+    fake.place_call_result = 1
+    await entry.runtime_data.async_refresh()
+    assert hass.states.get("climate.living_room").state == "unavailable"
+
+    fake.ctx.load_cert_chain(FIXTURES / "server_cert.pem", FIXTURES / "server_key.pem")
+    fake.place_call_result = 0
+    await entry.runtime_data.async_refresh()
+    assert hass.states.get("climate.living_room").state == HVACMode.AUTO
+
+
 async def test_short_outage_does_not_restore_unavailable_entities(
     hass: HomeAssistant, fake: FakeMDG
 ) -> None:
@@ -463,7 +494,7 @@ async def test_setup_with_broken_credentials(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id=PEER_ID,
-        data={CONF_CERT_PEM: "junk", CONF_KEY_PEM: KEY, CONF_PEER_ID: PEER_ID},
+        data={**ENTRY_DATA, CONF_CERT_PEM: "junk"},
     )
     entry.add_to_hass(hass)
     await hass.config_entries.async_setup(entry.entry_id)
@@ -1458,6 +1489,7 @@ async def test_diagnostics_redacts_secrets(hass: HomeAssistant, fake: FakeMDG) -
     text = str(diag)
     assert "BEGIN" not in text
     assert PEER_ID not in text
+    assert CC_KEY_SHA256 not in text
     assert "123456" not in text
     assert diag["connection"]["connected"] is True
     assert diag["data"]["rooms"][0]["name"] == "Living room"
@@ -1498,6 +1530,7 @@ async def test_pair_flow(hass: HomeAssistant, pairing: FakeMDG) -> None:
     assert result["result"].options == {"alarm_notifications": False}
     data = result["data"]
     assert data[CONF_PEER_ID] == pairing.cc_peer_id
+    assert data[CONF_CC_KEY_SHA256] == CC_KEY_SHA256
     assert result["result"].unique_id == pairing.cc_peer_id
     identity = AppIdentity.from_pem(data[CONF_CERT_PEM], data[CONF_KEY_PEM], data[CONF_PEER_ID])
     pairing.wait_for_pairing()
@@ -1506,6 +1539,74 @@ async def test_pair_flow(hass: HomeAssistant, pairing: FakeMDG) -> None:
     await hass.async_block_till_done()
     assert result["result"].state is ConfigEntryState.LOADED
     assert hass.states.get("climate.living_room") is not None
+
+
+async def test_pair_probe_rejects_different_key(hass: HomeAssistant, pairing: FakeMDG) -> None:
+    def pair_then_change_key(code: str) -> AppIdentity:
+        identity = pair_with_code(code, hosts=("127.0.0.1",), port=pairing.control_port, timeout=5)
+        pairing.ctx.load_cert_chain(FIXTURES / "app_p256_cert.pem", FIXTURES / "app_p256_key.pem")
+        return identity
+
+    result = await _start_pair_flow(hass)
+    with patch("custom_components.danfoss_link.config_flow.pair_with_code", pair_then_change_key):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_CODE: PAIRING_CODE}
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "verify"
+    assert result["errors"] == {"base": "cc_key_mismatch"}
+    assert pairing.requests == []
+    assert not hass.config_entries.async_entries(DOMAIN)
+
+
+@pytest.mark.parametrize("method", ["pair", "credentials"])
+async def test_reconfigure_legacy_entry(hass: HomeAssistant, pairing: FakeMDG, method: str) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=pairing.cc_peer_id,
+        data={**LEGACY_DATA, CONF_PEER_ID: pairing.cc_peer_id},
+        options={CONF_SCAN_INTERVAL: 120, "alarm_notifications": False},
+    )
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert pairing.control_connections == 0
+
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": method}
+    )
+    user_input = (
+        {CONF_CODE: PAIRING_CODE}
+        if method == "pair"
+        else {**USER_INPUT, CONF_PEER_ID: pairing.cc_peer_id}
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.data[CONF_CC_KEY_SHA256] == CC_KEY_SHA256
+    assert entry.options == {CONF_SCAN_INTERVAL: 120, "alarm_notifications": False}
+
+
+async def test_reconfigure_pair_rejects_wrong_controller_before_contact(
+    hass: HomeAssistant, pairing: FakeMDG
+) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=PEER_ID, data=LEGACY_DATA)
+    entry.add_to_hass(hass)
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "pair"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_CODE: PAIRING_CODE}
+    )
+    assert result["reason"] == "wrong_cc"
+    pairing.wait_for_pairing()
+    assert pairing.pairing_results == [True]
+    assert pairing.paired == []
+    assert pairing.whitelist == []
+    assert entry.data == LEGACY_DATA
 
 
 @pytest.mark.parametrize(

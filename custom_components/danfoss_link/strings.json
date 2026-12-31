@@ -23,36 +23,38 @@
       },
       "verify": {
         "title": "Paired, but cannot connect yet",
-        "description": "Home Assistant is now paired with the CC, but the first connection failed. Submit to try again; you do not need a new code."
+        "description": "The CC is paired. Submit again to retry connecting with the same credentials."
       },
       "credentials": {
         "title": "Use exported app credentials",
-        "description": "Home Assistant connects the same way the Danfoss Link app does, so it needs the app's identity. Export it once from a paired Android app (see the README), then paste the files here. You can also enter a path to the file, relative to your Home Assistant configuration folder. Close the Danfoss Link app while Home Assistant is connected.",
+        "description": "Enter the exported app credentials and an independently verified fingerprint of the CC's public key. You can also enter file paths for the app's PEM files. Close the Danfoss Link app before Home Assistant connects.",
         "data": {
           "cert_pem": "App certificate (app_cert.pem)",
           "key_pem": "App private key (app_key.pem)",
           "peer_id": "CC peer ID",
-          "alarm_notifications": "Alarm notifications"
+          "alarm_notifications": "Alarm notifications",
+          "cc_key_sha256": "CC public key fingerprint (SHA-256)"
         },
         "data_description": {
           "cert_pem": "Starts with -----BEGIN CERTIFICATE-----",
           "key_pem": "Starts with -----BEGIN PRIVATE KEY----- or -----BEGIN EC PRIVATE KEY-----",
           "peer_id": "20 bytes of hex from the app's pairings folder, e.g. e7:af:e3:77:...",
-          "alarm_notifications": "Show each unread alarm in the notification drawer. Dismissing a notification marks the alarm as read. You can change this later under Configure."
+          "alarm_notifications": "Show each unread alarm in the notification drawer. Dismissing a notification marks the alarm as read. You can change this later under Configure.",
+          "cc_key_sha256": "64 hex digits from the CC public key's DER SubjectPublicKeyInfo. See the exported credentials guide."
         }
       },
       "reconfigure": {
         "title": "Update Danfoss Link credentials",
-        "description": "Paste newly exported credentials, for example after re-pairing the app.",
-        "data": {
-          "cert_pem": "[%key:component::danfoss_link::config::step::credentials::data::cert_pem%]",
-          "key_pem": "[%key:component::danfoss_link::config::step::credentials::data::key_pem%]",
-          "peer_id": "[%key:component::danfoss_link::config::step::credentials::data::peer_id%]"
+        "description": "Pair Home Assistant using a code from the CC, or provide app credentials and a verified public key fingerprint.",
+        "menu_options": {
+          "pair": "[%key:component::danfoss_link::config::step::user::menu_options::pair%]",
+          "credentials": "[%key:component::danfoss_link::config::step::user::menu_options::credentials%]"
         }
       }
     },
     "error": {
-      "invalid_credentials": "The certificate, private key or peer ID could not be read, or the key does not belong to the certificate.",
+      "invalid_credentials": "The certificate, private key, peer ID or public key fingerprint could not be read, or the key does not belong to the certificate.",
+      "cc_key_mismatch": "The CC public key does not match the saved fingerprint. Check the verified fingerprint or pair again using a code from the CC.",
       "cc_offline": "The Danfoss cloud accepted the credentials, but your CC is not online or does not know this app. Check that the CC is connected to the internet and that the peer ID is right.",
       "cannot_connect": "Could not connect through the Danfoss cloud. Make sure the Danfoss Link app using these credentials is closed, then try again.",
       "unknown": "Unexpected error, see the log for details.",
