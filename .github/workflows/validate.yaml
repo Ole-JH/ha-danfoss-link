@@ -12,7 +12,7 @@ jobs:
   hassfest:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: home-assistant/actions/hassfest@master
 
   hacs:
@@ -33,8 +33,8 @@ jobs:
         # (tests/conftest.py), so latest and beta catch them before users do.
         ha: [min, latest, beta]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
       - run: HA_VERSION=${{ matrix.ha }} scripts/setup
