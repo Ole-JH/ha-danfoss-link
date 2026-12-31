@@ -437,6 +437,28 @@ async def test_short_relay_outage_keeps_entities_available(
     assert coordinator.update_interval.total_seconds() == 60
 
 
+async def test_short_outage_does_not_restore_unavailable_entities(
+    hass: HomeAssistant, fake: FakeMDG
+) -> None:
+    entry = await _setup(hass)
+    coordinator = entry.runtime_data
+
+    # A failed controller poll leaves the last known data in the coordinator.
+    info = fake.state.pop("/api/system/info")
+    await coordinator.async_refresh()
+    assert hass.states.get("climate.living_room").state == "unavailable"
+
+    fake.place_call_result = 1
+    fake.drop_connections()
+    await coordinator.async_refresh()
+    assert hass.states.get("climate.living_room").state == "unavailable"
+
+    fake.state["/api/system/info"] = info
+    fake.place_call_result = 0
+    await coordinator.async_refresh()
+    assert hass.states.get("climate.living_room").state == HVACMode.AUTO
+
+
 async def test_setup_with_broken_credentials(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(
         domain=DOMAIN,
