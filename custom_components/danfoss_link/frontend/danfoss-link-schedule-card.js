@@ -43,6 +43,21 @@ const TEXT = {
     error: "Kunne ikke gemme",
     changed: "dage ikke gemt",
   },
+  it: {
+    at_home: "In casa",
+    away: "Fuori casa (ridotta)",
+    save: "Salva",
+    cancel: "Annulla",
+    saving: "Salvataggio…",
+    hint: "Trascina sulla griglia per segnare in casa o fuori casa. Trascina verso il basso per cambiare più giorni.",
+    living: "Le stanze della zona living condividono questo programma:",
+    living_zone: "Zona living",
+    title: "Programma",
+    no_schedule: "Questo termostato non ha (ancora) un programma. Viene letto dalla centralina una volta all'ora.",
+    pick_entity: "Nessun termostato Danfoss Link trovato. Sceglili nelle impostazioni della scheda.",
+    error: "Salvataggio non riuscito",
+    changed: "giorni non salvati",
+  },
 };
 
 function parseDay(periods) {

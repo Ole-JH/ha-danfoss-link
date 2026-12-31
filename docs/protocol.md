@@ -194,8 +194,9 @@ Alarms (APK 1.3.10 `GetAlarmsRequest`, `PatchAlarmRequest`, `GetAlarmsResponse`,
   them. The app has no request to delete an alarm.
 - The app shows `room` and `node` as raw text after "Room:" / "Device:".
 - The integration shows each unread alarm as a Home Assistant persistent
-  notification, using the app's English or Danish texts for `titleTextId` and
-  `descriptionTextId` (`alarm_texts.py`). Dismissing it sends the PATCH above.
+  notification, using the app's English or Danish texts (or our own Italian
+  translation) for `titleTextId` and `descriptionTextId` (`alarm_texts.py`).
+  Dismissing it sends the PATCH above.
 - The app's response class for `GET api/system/info` has `wifiSignalStrengthDb`
   (int, the CC's own Wi-Fi), `uptime`, `cpuLoadPercentage`,
   `memoryLoadPercentage`, `pingCallTime`, `autoUpdateSoftware`,

@@ -1,0 +1,294 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Collega la centralina Danfoss Link CC",
+        "description": "Home Assistant si collega tramite il cloud Danfoss, come l'app Danfoss Link. Come vuoi configurarlo?",
+        "menu_options": {
+          "pair": "Associa con il codice della centralina",
+          "credentials": "Usa le credenziali esportate dall'app"
+        }
+      },
+      "pair": {
+        "title": "Associa la centralina Danfoss Link CC",
+        "description": "Sulla centralina avvia l'associazione di una nuova app (come hai fatto per il telefono) e inserisci il codice mostrato. Home Assistant viene associato come app a sé, separata dall'app Danfoss Link del telefono. La centralina deve essere collegata a internet.",
+        "data": {
+          "code": "Codice di associazione",
+          "alarm_notifications": "Notifiche degli avvisi"
+        },
+        "data_description": {
+          "code": "Il codice mostrato sul display della centralina. Trattini e spazi vengono ignorati.",
+          "alarm_notifications": "Mostra ogni avviso non letto tra le notifiche. Chiudere una notifica segna l'avviso come letto. Puoi cambiarlo in seguito da Configura."
+        }
+      },
+      "verify": {
+        "title": "Associata, ma non ancora raggiungibile",
+        "description": "Home Assistant è stato associato alla centralina, ma il primo collegamento non è riuscito. Invia per riprovare: non serve un nuovo codice."
+      },
+      "credentials": {
+        "title": "Usa le credenziali esportate dall'app",
+        "description": "Home Assistant si collega come fa l'app Danfoss Link, quindi gli serve l'identità dell'app. Esportala una volta da un'app Android già associata (vedi il README) e incolla qui i file. Puoi anche indicare il percorso del file, relativo alla cartella di configurazione di Home Assistant. Tieni chiusa l'app Danfoss Link mentre Home Assistant è collegato.",
+        "data": {
+          "cert_pem": "Certificato dell'app (app_cert.pem)",
+          "key_pem": "Chiave privata dell'app (app_key.pem)",
+          "peer_id": "Peer ID della centralina",
+          "alarm_notifications": "Notifiche degli avvisi"
+        },
+        "data_description": {
+          "cert_pem": "Inizia con -----BEGIN CERTIFICATE-----",
+          "key_pem": "Inizia con -----BEGIN PRIVATE KEY----- o -----BEGIN EC PRIVATE KEY-----",
+          "peer_id": "20 byte esadecimali dalla cartella pairings dell'app, ad es. e7:af:e3:77:...",
+          "alarm_notifications": "Mostra ogni avviso non letto tra le notifiche. Chiudere una notifica segna l'avviso come letto. Puoi cambiarlo in seguito da Configura."
+        }
+      },
+      "reconfigure": {
+        "title": "Aggiorna le credenziali Danfoss Link",
+        "description": "Incolla le credenziali appena esportate, ad esempio dopo aver associato di nuovo l'app.",
+        "data": {
+          "cert_pem": "Certificato dell'app (app_cert.pem)",
+          "key_pem": "Chiave privata dell'app (app_key.pem)",
+          "peer_id": "Peer ID della centralina"
+        }
+      }
+    },
+    "error": {
+      "invalid_credentials": "Non è stato possibile leggere il certificato, la chiave privata o il peer ID, oppure la chiave non corrisponde al certificato.",
+      "cc_offline": "Il cloud Danfoss ha accettato le credenziali, ma la centralina non è in linea o non riconosce questa app. Controlla che sia collegata a internet e che il peer ID sia corretto.",
+      "cannot_connect": "Collegamento tramite il cloud Danfoss non riuscito. Verifica che l'app Danfoss Link che usa queste credenziali sia chiusa e riprova.",
+      "unknown": "Errore imprevisto, i dettagli sono nel registro.",
+      "invalid_code": "Questo non è un codice di associazione. Inserisci il codice esattamente come mostrato dalla centralina.",
+      "lan_code": "I codici che iniziano con 0000 servono per l'associazione in rete locale, non ancora supportata. Funzionano solo i codici per l'associazione tramite il cloud Danfoss.",
+      "wrong_code": "La centralina ha rifiutato il codice. Controllalo e riprova, oppure riavvia l'associazione sulla centralina.",
+      "code_expired": "Nessuna centralina è in attesa di questo codice. Potrebbe essere scaduto o errato: riavvia l'associazione sulla centralina e inserisci il nuovo codice.",
+      "pairing_timeout": "La centralina ha smesso di rispondere durante l'associazione. Controlla che sia in linea e riprova con un nuovo codice."
+    },
+    "abort": {
+      "already_configured": "Questa centralina è già configurata.",
+      "reconfigure_successful": "Credenziali aggiornate.",
+      "wrong_cc": "Queste credenziali appartengono a un'altra centralina."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Intervallo di aggiornamento",
+          "alarm_notifications": "Notifiche degli avvisi"
+        },
+        "data_description": {
+          "scan_interval": "Ogni quanto leggere la centralina. Ogni lettura passa dal cloud Danfoss.",
+          "alarm_notifications": "Mostra ogni avviso non letto tra le notifiche. Chiudere una notifica segna l'avviso come letto."
+        }
+      }
+    }
+  },
+  "entity": {
+    "climate": {
+      "room": {
+        "state_attributes": {
+          "hvac_mode": {
+            "state": {
+              "auto": "Programma",
+              "heat": "Manuale"
+            }
+          }
+        }
+      }
+    },
+    "number": {
+      "at_home_setpoint": {
+        "name": "Temperatura in casa"
+      },
+      "away_setpoint": {
+        "name": "Temperatura fuori casa"
+      },
+      "vacation_temperature": {
+        "name": "Temperatura vacanza"
+      }
+    },
+    "select": {
+      "house_mode": {
+        "name": "Modalità casa",
+        "state": {
+          "schedule": "Programma",
+          "at_home": "In casa",
+          "vacation": "Vacanza",
+          "pause": "Pausa",
+          "boost": "Boost"
+        }
+      },
+      "room_mode": {
+        "name": "Modalità",
+        "state": {
+          "schedule": "Programma",
+          "manual": "Manuale",
+          "at_home": "In casa"
+        }
+      }
+    },
+    "sensor": {
+      "alarms": {
+        "name": "Avvisi non letti"
+      },
+      "house_state": {
+        "name": "Stato casa",
+        "state": {
+          "at_home": "In casa",
+          "away": "Fuori casa",
+          "asleep": "Notte",
+          "vacation": "Vacanza",
+          "pause": "Pausa",
+          "boost": "Boost",
+          "manual": "Manuale"
+        }
+      },
+      "outdoor_temperature": {
+        "name": "Temperatura esterna"
+      },
+      "wifi_signal": {
+        "name": "Segnale Wi-Fi"
+      },
+      "vacation_start": {
+        "name": "Inizio vacanza"
+      },
+      "vacation_end": {
+        "name": "Fine vacanza"
+      },
+      "pause_start": {
+        "name": "Inizio pausa"
+      },
+      "pause_end": {
+        "name": "Fine pausa"
+      },
+      "living_zone": {
+        "name": "Zona living",
+        "unit_of_measurement": "stanze"
+      }
+    },
+    "binary_sensor": {
+      "living_zone": {
+        "name": "Zona living",
+        "state": {
+          "off": "No",
+          "on": "Sì"
+        }
+      },
+      "radio": {
+        "name": "Collegamento radio"
+      }
+    },
+    "button": {
+      "mark_alarms_read": {
+        "name": "Segna gli avvisi come letti"
+      }
+    }
+  },
+  "services": {
+    "plan_vacation": {
+      "name": "Pianifica vacanza",
+      "description": "Pianifica una vacanza sulla centralina. La temperatura vacanza vale dall'inizio alla fine, poi riprende il programma settimanale. Un nuovo piano sostituisce il precedente.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Centralina",
+          "description": "Quale centralina. Si può omettere se ne hai una sola."
+        },
+        "start": {
+          "name": "Inizio",
+          "description": "Quando inizia la vacanza."
+        },
+        "end": {
+          "name": "Fine",
+          "description": "Quando finisce la vacanza e torni a casa."
+        }
+      }
+    },
+    "cancel_vacation": {
+      "name": "Annulla vacanza",
+      "description": "Annulla una vacanza pianificata o termina quella in corso.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Centralina",
+          "description": "Quale centralina. Si può omettere se ne hai una sola."
+        }
+      }
+    },
+    "set_schedule": {
+      "name": "Imposta programma",
+      "description": "Sostituisce il programma settimanale nei giorni scelti: in casa nelle fasce indicate, fuori casa (temperatura ridotta) nel resto della giornata. Per una stanza della zona living cambia il programma di tutte le stanze della zona.",
+      "fields": {
+        "days": {
+          "name": "Giorni",
+          "description": "I giorni da modificare. Gli altri restano invariati."
+        },
+        "at_home": {
+          "name": "Fasce in casa",
+          "description": "Fasce nel formato HH:MM-HH:MM a passi di 15 minuti, ad es. 06:00-08:00. Usa 24:00 per la mezzanotte di fine giornata. Lascia vuoto per fuori casa tutto il giorno."
+        }
+      }
+    },
+    "pause": {
+      "name": "Metti in pausa il riscaldamento",
+      "description": "Mette in pausa il riscaldamento sulla centralina: tutte le stanze, anche quelle in manuale, mantengono la temperatura di pausa fino all'ora di fine o finché non scegli un'altra modalità casa. Indica un inizio per pianificarla: la avvierà Home Assistant. Indica una durata o una fine, oppure nessuna delle due per una pausa fino alla ripresa. Una nuova pausa durante quella in corso ne sposta la fine.",
+      "fields": {
+        "start": {
+          "name": "Inizio",
+          "description": "Fa partire la pausa più tardi. Ometti per iniziare subito."
+        },
+        "duration": {
+          "name": "Durata",
+          "description": "Quanto dura la pausa, ad es. 2 ore."
+        },
+        "end": {
+          "name": "Fine",
+          "description": "Quando finisce la pausa e riprende il programma settimanale."
+        }
+      }
+    },
+    "cancel_pause": {
+      "name": "Annulla pausa",
+      "description": "Termina la pausa in corso o annulla quella pianificata. La centralina riprende il programma settimanale."
+    }
+  },
+  "exceptions": {
+    "end_before_start": {
+      "message": "La vacanza deve finire dopo l'inizio."
+    },
+    "end_in_past": {
+      "message": "La fine della vacanza deve essere nel futuro."
+    },
+    "choose_config_entry": {
+      "message": "Hai più di una centralina. Scegli quale."
+    },
+    "not_loaded": {
+      "message": "La centralina Danfoss Link non è caricata."
+    },
+    "invalid_period": {
+      "message": "\"{period}\" non è una fascia valida. Usa HH:MM-HH:MM a passi di 15 minuti, ad es. 06:00-08:00."
+    },
+    "no_pause": {
+      "message": "Questa centralina non ha la modalità pausa."
+    },
+    "not_house_mode": {
+      "message": "Scegli l'entità della modalità casa di Danfoss Link."
+    },
+    "pause_end_in_past": {
+      "message": "La fine della pausa deve essere nel futuro."
+    },
+    "pause_end_before_start": {
+      "message": "La pausa deve finire dopo l'inizio."
+    }
+  },
+  "selector": {
+    "weekday": {
+      "options": {
+        "monday": "Lunedì",
+        "tuesday": "Martedì",
+        "wednesday": "Mercoledì",
+        "thursday": "Giovedì",
+        "friday": "Venerdì",
+        "saturday": "Sabato",
+        "sunday": "Domenica"
+      }
+    }
+  }
+}

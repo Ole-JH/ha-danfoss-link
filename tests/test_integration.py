@@ -1005,6 +1005,14 @@ async def test_alarm_notification_danish(hass: HomeAssistant, fake: FakeMDG) -> 
     assert "Rum: Bathroom" in notification["message"]
 
 
+async def test_alarm_notification_italian(hass: HomeAssistant, fake: FakeMDG) -> None:
+    hass.config.language = "it"
+    entry = await _setup(hass)
+    notification = _alarm_notifications(hass)[f"danfoss_link_{entry.entry_id}_alarm_3"]
+    assert notification["title"] == "My home: Livello della batteria basso"
+    assert "Stanza: Bathroom" in notification["message"]
+
+
 async def test_dismissing_notification_marks_alarm_read(hass: HomeAssistant, fake: FakeMDG) -> None:
     entry = await _setup(hass)
     persistent_notification.async_dismiss(hass, f"danfoss_link_{entry.entry_id}_alarm_3")

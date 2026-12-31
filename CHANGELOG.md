@@ -6,11 +6,12 @@ release PR to `main` is merged.
 
 ## 0.5.2
 
-German translation, and ready for future Home Assistant versions.
+German and Italian translations, and ready for future Home Assistant versions.
 
 ### New
 
 - **German translation.** If Home Assistant is set to German, setup, entity names, modes and actions now show in German. Alarm notifications and the schedule and pause & vacation cards are still in English for now. Thanks @treckertom.
+- **Italian translation.** If Home Assistant is set to Italian, setup, entity names, modes, actions, alarm notifications and the schedule and pause & vacation cards now show in Italian.
 - **Easier to find in the Marketplace.** Danfoss Link is now listed under the **Thermostats & heating** category, so you can find it when browsing by category. Thanks @kimdv (#24).
 
 ### Fixed
