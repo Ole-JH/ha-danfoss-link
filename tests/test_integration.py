@@ -825,6 +825,23 @@ async def test_room_at_home_from_manual(hass: HomeAssistant, fake: FakeMDG) -> N
     assert hass.states.get("select.my_home_house_mode").state == "schedule"
 
 
+async def test_schedule_on_manual_room_in_house_at_home(hass: HomeAssistant, fake: FakeMDG) -> None:
+    # Seen live: house At home lists every room, the Manual bathroom too.
+    fake.state["/api/modes"][0] = {"type": "AtHome", "state": "Active", "rooms": [0, 1]}
+    await _setup(hass)
+    bathroom = "select.bathroom_mode"
+    assert hass.states.get(bathroom).state == "manual"
+    fake.requests.clear()
+    await _room_mode(hass, bathroom, "schedule")
+    writes = [r for r in fake.requests if r[0] != "GET"]
+    assert writes == [
+        ("PUT", "/api/modes/athome", {"type": "AtHome", "state": "Inactive"}),
+        ("PUT", "/api/modes/athome", {"type": "AtHome", "state": "Active", "rooms": [0]}),
+        ("PATCH", "/api/rooms/1", {"id": 1, "regulation": {"type": "Schedule"}}),
+    ]
+    assert hass.states.get(bathroom).state == "schedule"
+
+
 async def test_room_at_home_shows_end(hass: HomeAssistant, fake: FakeMDG) -> None:
     fake.state["/api/rooms"][1]["regulation"]["type"] = "Schedule"
     fake.state["/api/modes"][0] = {

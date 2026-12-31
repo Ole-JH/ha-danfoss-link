@@ -443,6 +443,11 @@ bundled pause & vacation card.
 Live test on Ole's CC (2026-11-02, firmware 4.2.1724, integration 0.3.1), via
 Home Assistant, every change put back afterwards:
 
+- **AtHome sent with every room keeps Manual rooms on its list** (live,
+  2026-12-31, Ole's CC, firmware 4.2.1797): house At home listed all 8 rooms
+  while Badeværelse was on Manual (`room_state` AtHome, setpoint still the
+  manual one). Taking that room off the list does not change its regulation,
+  so the room's Schedule option must also PATCH `regulation.type` Schedule.
 - **Manual leaves the AtHome override.** With AtHome active for rooms
   `[0,2,3,5,6,7,8,9]`, switching a room (or the living zone) to Manual removes
   it from the mode's `rooms`. Switching back to Schedule does not add it

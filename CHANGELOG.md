@@ -21,6 +21,7 @@ Happy New Year! 🎉 This release brings German and Italian translations, a more
 ### Fixed
 
 - **Ready for upcoming Home Assistant versions.** Home Assistant 2026.12 started warning that the way the integration describes its devices will stop working in a later version. The integration now does it the new way, so it keeps working after that change. You won't notice any difference today. Thanks @kimdv (#21).
+- **Schedule works on a Manual room while the house is At home.** Choosing **Schedule** for a room on Manual left it on Manual while the whole house was set to At home. Now the room goes back to its schedule.
 
 ### Upgrading
 

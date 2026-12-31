@@ -207,7 +207,8 @@ class DanfossLinkRoomMode(DanfossLinkRoomEntity, SelectEntity):
     @property
     def current_option(self) -> str | None:
         regulation = self._regulation()
-        # The CC drops Manual rooms from "home now", so the two never overlap.
+        # A Manual room shows Manual even while it is on the "home now" list
+        # (the CC keeps it there when house At home covers every room).
         if regulation == REGULATION_SCHEDULE and self._is_at_home():
             return _AT_HOME
         return _REGULATION_OPTIONS.get(regulation)
@@ -234,5 +235,8 @@ class DanfossLinkRoomMode(DanfossLinkRoomEntity, SelectEntity):
             return
         if option == _SCHEDULE and self._is_at_home():
             await self.coordinator.async_set_at_home_rooms(add=[], remove=self._rooms())
-            return
+            # A Manual room can still be on the list (house At home includes every
+            # room), so taking it off alone would leave it on Manual.
+            if self._regulation() == REGULATION_SCHEDULE:
+                return
         await self.async_set_regulation_type(_REGULATION_TYPES[option])
