@@ -1534,10 +1534,30 @@ async def test_pair_flow_already_configured(hass: HomeAssistant, pairing: FakeMD
     assert result["reason"] == "already_configured"
 
 
+def _resolve_references(node: object, root: dict) -> object:
+    """Replace [%key:component::danfoss_link::...%] with the referenced text.
+
+    Home Assistant resolves these only when building core translations, never
+    for a custom integration, so translations/en.json must hold the plain text.
+    """
+    if isinstance(node, dict):
+        return {key: _resolve_references(value, root) for key, value in node.items()}
+    prefix = f"[%key:component::{DOMAIN}::"
+    if isinstance(node, str) and node.startswith(prefix) and node.endswith("%]"):
+        value: object = root
+        for key in node[len(prefix) : -2].split("::"):
+            value = value[key]  # type: ignore[index]
+        assert isinstance(value, str), node
+        return value
+    return node
+
+
 def test_english_translation_matches_strings() -> None:
     base = Path(__file__).parent.parent / "custom_components" / "danfoss_link"
-    strings = json.loads((base / "strings.json").read_text())
+    raw = json.loads((base / "strings.json").read_text())
+    strings = _resolve_references(raw, raw)
     assert json.loads((base / "translations" / "en.json").read_text()) == strings
+    assert "[%key:" not in (base / "translations" / "en.json").read_text()
     assert strings["entity"]["binary_sensor"]["living_zone"]["state"] == {"off": "No", "on": "Yes"}
 
 
