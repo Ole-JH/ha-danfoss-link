@@ -4,6 +4,29 @@ Each release's GitHub release notes are taken from its section below. Add a
 `## <version>` section matching the version in `manifest.json` before the
 release PR to `main` is merged.
 
+## 0.6.0
+
+Happy New Year! 🎉 This release brings German and Italian translations, a more robust secure connection, and keeps the integration ready for future Home Assistant versions.
+
+### New
+
+- **German translation.** If Home Assistant is set to German, setup, entity names, modes and actions now show in German. Alarm notifications and the schedule and pause & vacation cards are still in English for now. Thanks @treckertom.
+- **Italian translation.** If Home Assistant is set to Italian, setup, entity names, modes, actions, alarm notifications and the schedule and pause & vacation cards now show in Italian. Thanks @NiccoStar86 (#27).
+- **Easier to find in the Marketplace.** Danfoss Link is now listed under the **Thermostats & heating** category, so you can find it when browsing by category. Thanks @kimdv (#24).
+
+### Changed
+
+- **Secure connection built on standard libraries.** The encrypted connection to the controller now uses well-tested, widely used security libraries instead of the integration's own code. You won't notice a difference, but if Home Assistant can't connect to the controller after updating, please open an issue. Thanks @kimdv (#23, #25).
+
+### Fixed
+
+- **Ready for upcoming Home Assistant versions.** Home Assistant 2026.12 started warning that the way the integration describes its devices will stop working in a later version. The integration now does it the new way, so it keeps working after that change. You won't notice any difference today. Thanks @kimdv (#21).
+- **Schedule works on a Manual room while the house is At home.** Choosing **Schedule** for a room on Manual left it on Manual while the whole house was set to At home. Now the room goes back to its schedule.
+
+### Upgrading
+
+Update Danfoss Link in the Marketplace (HACS on Home Assistant 2026.10 and older) and restart Home Assistant. Nothing else to do: your entities, dashboards and automations stay as they are.
+
 ## 0.5.1
 
 A fix for room temperature sensors that could go missing after a restart.

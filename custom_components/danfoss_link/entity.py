@@ -47,18 +47,19 @@ class DanfossLinkRoomEntity(CoordinatorEntity[DanfossLinkCoordinator]):
         super().__init__(coordinator)
         self.room_id = room_id
         self._attr_unique_id = f"{coordinator.peer_id}_room_{room_id}_{key}"
-        device_info = DeviceInfo(
+        parent: dict[str, Any] = {}
+        if not _HAS_VIA_DEVICE_ID:
+            parent["via_device"] = (DOMAIN, coordinator.peer_id)
+        elif coordinator.controller_device_id is not None:
+            parent["via_device_id"] = coordinator.controller_device_id
+
+        self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{coordinator.peer_id}_room_{room_id}")},
             name=self.room.get("name") or f"Room {room_id}",
             manufacturer=MANUFACTURER,
             model="Link room",
+            **parent,
         )
-        if _HAS_VIA_DEVICE_ID:
-            if coordinator.controller_device_id is not None:
-                device_info["via_device_id"] = coordinator.controller_device_id
-        else:
-            device_info["via_device"] = (DOMAIN, coordinator.peer_id)
-        self._attr_device_info = device_info
 
     @property
     def room(self) -> dict[str, Any]:

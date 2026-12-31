@@ -14,11 +14,11 @@
         "description": "On the CC, start pairing a new app (as when you paired your phone) and enter the code it shows. Home Assistant is paired as its own app, separate from the Danfoss Link app on your phone. The CC must be connected to the internet.",
         "data": {
           "code": "Pairing code",
-          "alarm_notifications": "Alarm notifications"
+          "alarm_notifications": "[%key:component::danfoss_link::config::step::credentials::data::alarm_notifications%]"
         },
         "data_description": {
           "code": "The code shown on the CC display. Dashes and spaces are ignored.",
-          "alarm_notifications": "Show each unread alarm in the notification drawer. Dismissing a notification marks the alarm as read. You can change this later under Configure."
+          "alarm_notifications": "[%key:component::danfoss_link::config::step::credentials::data_description::alarm_notifications%]"
         }
       },
       "verify": {
@@ -45,9 +45,9 @@
         "title": "Update Danfoss Link credentials",
         "description": "Paste newly exported credentials, for example after re-pairing the app.",
         "data": {
-          "cert_pem": "App certificate (app_cert.pem)",
-          "key_pem": "App private key (app_key.pem)",
-          "peer_id": "CC peer ID"
+          "cert_pem": "[%key:component::danfoss_link::config::step::credentials::data::cert_pem%]",
+          "key_pem": "[%key:component::danfoss_link::config::step::credentials::data::key_pem%]",
+          "peer_id": "[%key:component::danfoss_link::config::step::credentials::data::peer_id%]"
         }
       }
     },
@@ -73,7 +73,7 @@
       "init": {
         "data": {
           "scan_interval": "Polling interval",
-          "alarm_notifications": "Alarm notifications"
+          "alarm_notifications": "[%key:component::danfoss_link::config::step::credentials::data::alarm_notifications%]"
         },
         "data_description": {
           "scan_interval": "How often to read the CC. Every poll goes through the Danfoss cloud.",

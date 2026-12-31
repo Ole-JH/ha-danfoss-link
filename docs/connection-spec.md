@@ -39,7 +39,7 @@ An alternative **LAN path** (no cloud) exists and is enabled on the CC; see §6.
 
 ---
 
-## 1. TLS profile (applies to ALL three TLS sessions)
+## 1. TLS profile in the Android app
 
 From `dec/mdg_common_peer_config.lua` (`ssl_params`) + `dec/mdg_android_main.lua`:
 
@@ -47,7 +47,7 @@ From `dec/mdg_common_peer_config.lua` (`ssl_params`) + `dec/mdg_android_main.lua
 |---|---|
 | protocol | TLS 1.2 only (`tlsv1_2`) |
 | ciphers (order) | `ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES128-SHA256:ECDHE-ECDSA-AES128-SHA:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES256-SHA384:ECDHE-ECDSA-AES256-SHA` |
-| curve | `brainpoolP320r1` (ECDHE and all ECDSA keys) |
+| configured curve | `brainpoolP320r1` (see negotiated groups below) |
 | options | `all, no_sslv2, no_ticket` (do not send SessionTicket ext) |
 | verify | `{"peer","fail_if_no_peer_cert"}`, `cafile = trusted-CAs.pem` (single cert: `C=DK, L=Aarhus, O=Trifork A/S, CN=MDG CA`, 320-bit EC key, ecdsa-with-SHA256, valid to 2124) |
 | client cert/key | `$LUSH_DATA_DIR/app_cert.pem` / `app_key.pem` (self-signed, generated on first start: `want_selfsigned_cert=true`, `ecgroup.generate_certificate` with `brainpoolP320r1-curve.pem`) |
@@ -68,13 +68,12 @@ The bundled OpenSSL **1.0.2s is patched** (`apk/x/lib/arm64-v8a/libluavm-java.so
 * default `supported_groups`/`elliptic_curves` list (bytes at `0x1ebae0`): `0x0017, 0x001d, 0x0019, 0x001c, 0x001b, 0x0018, 0x001a, 0x0016, 0x000e, 0x000d, 0x000b, 0x000c, 0x0009, 0x000a`.
 
 So in this ecosystem **named-curve id `0x001d` (29) means brainpoolP320r1**, colliding with IANA's x25519.
-All certificates (MDG CA, very likely the MDG server, every app and CC self-signed cert) are brainpoolP320r1
-ECDSA keys, and ECDHE uses brainpoolP320r1 (CC config `curve=brainpoolP320r1` = fixed tmp-ECDH curve).
-**[confirmed for the client library; server side inferred]**
+The control endpoints presented a brainpoolP320r1 signing certificate with explicit
+parameters and negotiated P-256 ECDHE when offered P-256. OpenSSL still rejects
+the signing curve. See [TLS compatibility and maintenance](tls.md) for the two
+profiles, the library APIs used and the remaining custom code.
 
-Consequence for Python: stock `ssl`/OpenSSL 3 cannot complete these handshakes (it would treat 29 as x25519,
-and rejects server certs whose curve has no TLS group id). A minimal client needs its own TLS 1.2 client for
-`ECDHE-ECDSA-AES128-GCM-SHA256` (and ideally `-AES128-SHA256`/`-AES128-SHA` fallbacks):
+The following notes describe the Brainpool exchange, not the control offer.
 
 * ClientHello: version 0x0303, the cipher list above, extensions: `supported_groups` = `[0x001d]` (optionally
   followed by 0x0017), `ec_point_formats` = `[0]` (uncompressed), `signature_algorithms` (include 0x0403 ECDSA+SHA256,
@@ -85,11 +84,6 @@ and rejects server certs whose curve has no TLS group id). A minimal client need
   (ECDSA/SHA-256 over handshake transcript) with the brainpoolP320r1 key.
 * ClientKeyExchange: own ephemeral brainpoolP320r1 point (81 bytes uncompressed). Pre-master = 40-byte X coordinate.
 * PRF: TLS 1.2 P_SHA256 (P_SHA384 for the *SHA384 suites). Records: standard AES-GCM (explicit 8-byte nonce).
-
-Practical options: (a) `tlslite-ng` (pure Python, uses `python-ecdsa`, which ships `BRAINPOOLP320r1`) patched to map
-group 29 -> `ecdsa.curves.BRAINPOOLP320r1` and to accept a bp320r1 cert; (b) a small hand-written TLS 1.2 client
-using `python-ecdsa` for ECDH/ECDSA and `cryptography` for AES-GCM/HMAC (note `cryptography` itself has **no**
-brainpoolP320r1). Both are a few hundred lines; the handshake happens rarely.
 
 ---
 
@@ -279,10 +273,9 @@ This is likely the best primary transport for Home Assistant (no cloud dependenc
 | curve | brainpoolP320r1 = TLS named curve id **29 (0x001d)** (patched OpenSSL) |
 
 ## 8. Open questions / uncertainties
-1. **MDG server TLS stack**: assumed it also uses curve id 29 / bp320r1 server cert (CA is bp320r1). Verify with a first ClientHello offering `[0x001d, 0x0017]` and inspect ServerKeyExchange. If the server picks 0x0017 (P-256) a stock TLS stack might work for the control leg (still needs a custom verify since the CA is bp320r1).
-2. Whether the MDG server requires the caller to be on the CC's whitelist (CC sends its own set_peer_whitelist) → expect PEER_NOT_AVAILABLE if the identity is not paired.
-3. Whether handshake properties are required/validated server-side (probably logging only).
-4. `endpoint.host` encoding (text vs packed) – inferred text.
-5. Behaviour for JSON messages > 65535 bytes (u16 header); not seen handled anywhere.
-6. LAN path is implemented in the CC's config and app code but untested here; whether current CC firmware still listens on 14641.
-7. The phone's `app_cert.pem` must be the one the CC paired; if lost, the remote/local pairing protocol (PACE, `mdg_pairing_procedure.lua`) must be reimplemented.
+1. Whether the MDG server requires the caller to be on the CC's whitelist (CC sends its own set_peer_whitelist) → expect PEER_NOT_AVAILABLE if the identity is not paired.
+2. Whether handshake properties are required/validated server-side (probably logging only).
+3. `endpoint.host` encoding (text vs packed) – inferred text.
+4. Behaviour for JSON messages > 65535 bytes (u16 header); not seen handled anywhere.
+5. LAN path is implemented in the CC's config and app code but untested here; whether current CC firmware still listens on 14641.
+6. The phone's `app_cert.pem` must be the one the CC paired; if lost, the remote/local pairing protocol (PACE, `mdg_pairing_procedure.lua`) must be reimplemented.
