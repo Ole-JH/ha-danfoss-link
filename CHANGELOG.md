@@ -6,7 +6,7 @@ release PR to `main` is merged.
 
 ## 0.6.0
 
-German and Italian translations, a more robust secure connection, and ready for future Home Assistant versions.
+Happy New Year! 🎉 This release brings German and Italian translations, a more robust secure connection, and keeps the integration ready for future Home Assistant versions.
 
 ### New
 
