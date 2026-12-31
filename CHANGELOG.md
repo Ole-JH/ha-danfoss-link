@@ -24,7 +24,7 @@ German and Italian translations, a more robust secure connection, and ready for 
 
 ### Upgrading
 
-Update in HACS and restart Home Assistant. Nothing else to do: your entities, dashboards and automations stay as they are.
+Update Danfoss Link in the Marketplace (HACS on Home Assistant 2026.10 and older) and restart Home Assistant. Nothing else to do: your entities, dashboards and automations stay as they are.
 
 ## 0.5.1
 
