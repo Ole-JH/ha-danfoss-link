@@ -7,6 +7,7 @@ from typing import Final
 DOMAIN: Final = "danfoss_link"
 MANUFACTURER: Final = "Danfoss"
 
+CONF_CC_KEY_SHA256: Final = "cc_key_sha256"
 CONF_CERT_PEM: Final = "cert_pem"
 CONF_KEY_PEM: Final = "key_pem"
 CONF_PEER_ID: Final = "peer_id"

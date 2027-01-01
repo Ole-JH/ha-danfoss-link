@@ -22,7 +22,9 @@ from . import protobuf as pb
 from .credentials import AppIdentity
 from .errors import (
     CannotConnect,
+    ControllerKeyMismatch,
     DanfossLinkError,
+    InvalidCredentials,
     PeerNotAvailable,
     ProtocolError,
     RequestError,
@@ -162,7 +164,14 @@ class DanfossLinkClient:
 
     def connect(self) -> None:
         """Open the control connection and a tunnel to the CC."""
+        self._require_cc_key()
         self._connect(with_tunnel=True)
+
+    def _require_cc_key(self) -> str:
+        pin = self.identity.cc_key_sha256
+        if not pin:
+            raise InvalidCredentials("Missing CC public key fingerprint. Re-pair with the CC.")
+        return pin
 
     def connect_control(self) -> None:
         """Open only the control connection."""
@@ -171,6 +180,7 @@ class DanfossLinkClient:
     def _connect(self, *, with_tunnel: bool) -> None:
         self.close()
         errors: list[str] = []
+        key_mismatch: ControllerKeyMismatch | None = None
         hosts = list(self._hosts)
         while hosts:
             host = hosts.pop(0)
@@ -181,11 +191,16 @@ class DanfossLinkClient:
                 return
             except PeerNotAvailable:
                 self.close()
-                raise
+                if key_mismatch is None:
+                    raise
             except (OSError, DanfossLinkError, ValueError) as err:
+                if isinstance(err, ControllerKeyMismatch):
+                    key_mismatch = err
                 _LOGGER.debug("MDG host %s failed: %s", host, err)
                 errors.append(f"{host}: {err}")
                 self.close()
+        if key_mismatch is not None:
+            raise key_mismatch
         what = "the CC" if with_tunnel else "the relay"
         raise CannotConnect(f"Could not reach {what} via any MDG host (" + "; ".join(errors) + ")")
 
@@ -276,6 +291,7 @@ class DanfossLinkClient:
                 self._control = None
 
     def _open_tunnel(self) -> None:
+        pin = self._require_cc_key()
         if self._control is None:
             raise CannotConnect("No control connection")
         self._close_tunnel()
@@ -302,16 +318,23 @@ class DanfossLinkClient:
             raise ProtocolError("place_call reply without a router")
 
         last_error: Exception | None = None
+        key_mismatch: ControllerKeyMismatch | None = None
         for host, port in routers:
             try:
-                self._tunnel = self._connect_router(host, port, token)  # type: ignore[arg-type]
+                self._tunnel = self._connect_router(host, port, token, cc_key_sha256=pin)  # type: ignore[arg-type]
                 _LOGGER.debug("Tunnel to the CC open via %s:%s", host, port)
                 return
+            except ControllerKeyMismatch as err:
+                key_mismatch = err
             except (OSError, DanfossLinkError) as err:
                 last_error = err
+        if key_mismatch is not None:
+            raise key_mismatch
         raise CannotConnect(f"Could not open the tunnel: {last_error}")
 
-    def _connect_router(self, host: str, port: int, token: bytes) -> TLSClient:
+    def _connect_router(
+        self, host: str, port: int, token: bytes, *, cc_key_sha256: str | None
+    ) -> TLSClient:
         sock = self._socket_factory(host, port, self._timeout)
         try:
             sock.sendall(
@@ -348,6 +371,7 @@ class DanfossLinkClient:
                 self.identity.signing_key,
                 profile=PROFILE_APP,
                 initial_data=buf,
+                cc_key_sha256=cc_key_sha256,
             )
             tls.handshake()
         except BaseException:
@@ -371,10 +395,15 @@ class DanfossLinkClient:
                 else:
                     try:
                         self._open_tunnel()
-                    except PeerNotAvailable:
+                    except (PeerNotAvailable, InvalidCredentials):
                         raise
-                    except (OSError, DanfossLinkError):
-                        self.connect()
+                    except (OSError, DanfossLinkError) as err:
+                        try:
+                            self.connect()
+                        except CannotConnect:
+                            if isinstance(err, ControllerKeyMismatch):
+                                raise err from None
+                            raise
             else:
                 self.service_control()
             try:

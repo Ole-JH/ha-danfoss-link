@@ -49,6 +49,11 @@ That's it. If a step fails, see [Troubleshooting](docs/troubleshooting.md). If p
 doesn't work for you at all, you can [use exported app credentials](docs/exported-credentials.md)
 instead.
 
+**Upgrading an existing entry?** If the entry was saved before controller key pinning,
+open **Reconfigure** and pair using a new code from the CC. This keeps the existing
+Home Assistant entry and its settings. You can also re-enter exported app credentials
+with an independently verified controller key fingerprint. See [Troubleshooting](docs/troubleshooting.md).
+
 **Already installed with HACS?** Nothing to do. When you update Home Assistant to
 2026.11, the Marketplace takes over the repository and keeps offering Danfoss Link
 updates, with the same update entity.

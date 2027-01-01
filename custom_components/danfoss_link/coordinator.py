@@ -175,7 +175,11 @@ class DanfossLinkCoordinator(DataUpdateCoordinator[DanfossLinkData]):
         now = dt_util.utcnow()
         if self._outage_started is None:
             self._outage_started = now
-        if self.data is None or now - self._outage_started >= OUTAGE_GRACE_PERIOD:
+        if (
+            self.data is None
+            or not self.last_update_success
+            or now - self._outage_started >= OUTAGE_GRACE_PERIOD
+        ):
             self.update_interval = self._normal_interval
             raise UpdateFailed(f"Error talking to the Danfoss Link CC: {err}") from err
         _LOGGER.debug("Danfoss Link CC not reachable, keeping last known state: %s", err)

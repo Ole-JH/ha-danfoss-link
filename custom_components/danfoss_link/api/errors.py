@@ -21,6 +21,10 @@ class PeerNotAvailable(CannotConnect):
     """The relay accepted us, but the CC is offline or refused the call."""
 
 
+class ControllerKeyMismatch(DanfossLinkError):
+    """The controller did not present the pinned public key."""
+
+
 class ProtocolError(CannotConnect):
     """The other side sent something we did not expect."""
 
@@ -51,6 +55,10 @@ class PairingCodeExpired(PairingError):
 
 class WrongPairingCode(PairingError):
     """A CC answered, but the password part of the code did not match."""
+
+
+class WrongController(PairingError):
+    """The authenticated controller is different from the one being reconfigured."""
 
 
 class PairingTimeout(PairingError):

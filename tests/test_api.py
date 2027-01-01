@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from dataclasses import replace
 import socket
 
 import pytest
@@ -10,6 +11,7 @@ import pytest
 from custom_components.danfoss_link.api import (
     AppIdentity,
     CannotConnect,
+    ControllerKeyMismatch,
     DanfossLinkClient,
     InvalidCredentials,
     PeerNotAvailable,
@@ -18,7 +20,7 @@ from custom_components.danfoss_link.api import (
     protobuf as pb,
 )
 
-from .fake_mdg import FIXTURES, FakeMDG
+from .fake_mdg import CC_KEY_SHA256, FIXTURES, FakeMDG
 
 PEER_ID = "e7:af:e3:77:61:90:0d:b5:1f:87:d9:7c:ea:da:10:1e:25:26:9b:a1"
 
@@ -28,6 +30,7 @@ def _identity(kind: str = "p256") -> AppIdentity:
         (FIXTURES / f"app_{kind}_cert.pem").read_text(),
         (FIXTURES / f"app_{kind}_key.pem").read_text(),
         PEER_ID,
+        CC_KEY_SHA256,
     )
 
 
@@ -190,6 +193,63 @@ def test_reconnects_when_everything_drops(fake: FakeMDG) -> None:
         assert fake.control_connections == 2
     finally:
         client.close()
+
+
+def test_missing_pin_fails_before_network() -> None:
+    def factory(host: str, port: int, timeout: float) -> socket.socket:
+        pytest.fail("Opened a socket without a CC public key pin")
+
+    identity = replace(_identity(), cc_key_sha256=None)
+    client = DanfossLinkClient(identity, socket_factory=factory)
+    with pytest.raises(InvalidCredentials, match="Missing CC public key fingerprint"):
+        client.get("/api/system/info")
+
+
+def test_reconnect_rejects_different_controller_key(fake: FakeMDG) -> None:
+    client = _client(fake)
+    try:
+        client.get("/api/system/info")
+        # Use another fixture identity for the next TLS handshake.
+        fake.ctx.load_cert_chain(FIXTURES / "app_p256_cert.pem", FIXTURES / "app_p256_key.pem")
+        fake.drop_tunnel_after = 0
+        with pytest.raises(ControllerKeyMismatch):
+            client.get("/api/rooms")
+        assert not client.connected
+        assert fake.requests == [("GET", "/api/system/info", None)]
+        assert client.identity.cc_key_sha256 == CC_KEY_SHA256
+    finally:
+        client.close()
+
+
+@pytest.mark.parametrize("fallback", ["router", "relay", "relay-with-offline"])
+def test_key_mismatch_allows_pinned_fallback(fake: FakeMDG, fallback: str) -> None:
+    other = FakeMDG()
+    other.ctx.load_cert_chain(FIXTURES / "app_p256_cert.pem", FIXTURES / "app_p256_key.pem")
+
+    def factory(host: str, port: int, timeout: float) -> socket.socket:
+        if host == "first-relay":
+            port = other.control_port
+        elif host in ("offline-relay", "second-relay"):
+            fake.place_call_result = int(host == "offline-relay")
+        return socket.create_connection(("127.0.0.1", port), timeout=timeout)
+
+    hosts = ("second-relay",)
+    if fallback == "router":
+        fake.router_ports.insert(0, other.router_port)
+    elif fallback == "relay-with-offline":
+        hosts = ("first-relay", "offline-relay", "second-relay")
+    else:
+        hosts = ("first-relay", "second-relay")
+    client = DanfossLinkClient(
+        _identity(), hosts=hosts, port=fake.control_port, timeout=5, socket_factory=factory
+    )
+    try:
+        assert client.get("/api/system/info")["name"] == "My home"
+        assert other.requests == []
+        assert fake.requests == [("GET", "/api/system/info", None)]
+    finally:
+        client.close()
+        other.close()
 
 
 def test_peer_not_available(fake: FakeMDG) -> None:

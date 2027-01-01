@@ -44,6 +44,7 @@ from custom_components.danfoss_link.api.credentials import (
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
+CC_KEY_SHA256 = "f9b8409e28e1df5e601f713b4067604d1ace01b10c5a4eb090677cb616f290e7"
 TOKEN = b"routing-token-123"
 PAIRING_TOKEN = b"pairing-token-456"
 # The code the fake CC "shows": pair ID 0012345 (leading zeros matter), password 67890.
@@ -216,6 +217,7 @@ class FakeMDG:
         self.router_sock = self._listen(self._serve_router)
         self.control_port = self.control_sock.getsockname()[1]
         self.router_port = self.router_sock.getsockname()[1]
+        self.router_ports = [self.router_port]
 
     def _listen(self, handler: Any) -> socket.socket:
         sock = socket.socket()
@@ -314,10 +316,12 @@ class FakeMDG:
             elif msg_type == MT_PLACE_CALL:
                 assert msg.bytes(2) in self.whitelist
                 assert msg.str(3) == "cc_json"
-                router = pb.bytes_field(1, "127.0.0.1") + pb.varint_field(2, self.router_port)
                 routing = (
                     pb.bytes_field(3, msg.bytes(2) or b"")
-                    + pb.bytes_field(4, router)
+                    + b"".join(
+                        pb.bytes_field(4, pb.bytes_field(1, "127.0.0.1") + pb.varint_field(2, port))
+                        for port in self.router_ports
+                    )
                     + pb.bytes_field(5, TOKEN)
                 )
                 reply = pb.varint_field(1, req_id) + pb.varint_field(2, self.place_call_result)
